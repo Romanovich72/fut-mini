@@ -1,7 +1,26 @@
 
 const GOAL_SECTORS = [195, 270, 345];
 let match2dState=null;
-function match(){if(!S.next)newOpp();$('#view').innerHTML='<h2>🏟️ Матч в прямом эфире</h2>'+divBar()+'<div class="vs" id="vs">'+vsHtml()+'</div>'+tacticsHtml()+'<section id="contractPanel"></section><div class="match-stage"><canvas id="matchCanvas" width="960" height="540" aria-label="2D трансляция матча"></canvas></div><div class="match-controls"><button class="btn green" id="matchStart" onclick="play()">▶ Играть матч</button><button class="btn" id="speedToggle" onclick="toggleMatchSpeed()">2x Скорость</button><button class="btn" id="skipMatch" onclick="skipMatch()">⏩ Пропустить</button></div><div class="match-events" id="matchEvents">Команды выходят на поле…</div><div class="wins">🏆 Побед всего: '+S.wins+'</div>';offerContracts();drawPitch();}
+function match(draft=null){
+ if(!draft && !S.next){newOpp();save()}
+ const lineup=draft?draft.lineup:S.lineup,opponent=draft?draft.opponent:S.next;
+ $("#view").innerHTML=`<h2>${draft?"Драфт · "+CUP_ROUNDS[draft.stage].n:"Матч в прямом эфире"}</h2>
+  ${draft?draftSteps(draft):divBar()}
+  <div class="vs${draft?" draft-vs":""}" id="vs">${vsHtml(lineup,opponent)}</div>
+  ${tacticsHtml()}<section id="contractPanel"></section>
+  <div class="match-stage"><canvas id="matchCanvas" width="960" height="540" aria-label="2D трансляция матча"></canvas></div>
+  <div class="match-controls">
+   <button class="btn green" id="matchStart">Играть матч</button>
+   <button class="btn" id="speedToggle" onclick="toggleMatchSpeed()">2x Скорость</button>
+   <button class="btn" id="skipMatch" onclick="skipMatch()" disabled>${draft?"Пропустить и завершить драфт без пака":"Пропустить"}</button>
+  </div>
+  <div class="match-events" id="matchEvents">Команды выходят на поле…</div>
+  ${draft?'<div class="row"><button class="btn" id="draftBack">К составу драфта</button></div>':'<div class="wins">Побед всего · '+S.wins+'</div>'}`;
+ $("#matchStart").onclick=()=>play(draft);
+ if(draft)$("#draftBack").onclick=()=>{if(!busy){stopMatch2d();cup("draft")}};
+ offerContracts();
+ drawPitch();
+}
 function addFloatingText(text,x,y,color='#fff',size=24){const m=match2dState;if(!m)return;m.floatingTexts=m.floatingTexts||[];m.floatingTexts.push({text,x,y,color,size,life:1,ttl:1.65})}
 function triggerGoalEffect(team){const m=match2dState;if(!m)return;const x=team===0?915:45,y=270,now=performance.now();m.goalEffect={x,y,started:now,duration:1250};m.particles=m.particles||[];for(let i=0;i<34;i++){const a=Math.random()*Math.PI*2,v=65+Math.random()*230,life=.65+Math.random()*.7;m.particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-35,life,maxLife:life,color:['#ffe65c','#ff6b2d','#48f7ff','#fff'][i%4],r:2+Math.random()*4})}addFloatingText('ГОООООЛ! 🔥',x,y-35,'#ffe65c',32)}
 function updateMatchEffects(){const m=match2dState;if(!m)return;const now=performance.now(),dt=Math.min(.06,Math.max(0,(now-(m.visualTime||now))/1000));m.visualTime=now;for(const f of m.floatingTexts||[]){f.life-=dt;f.y-=24*dt}m.floatingTexts=(m.floatingTexts||[]).filter(f=>f.life>0);for(const p of m.particles||[]){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=160*dt}m.particles=(m.particles||[]).filter(p=>p.life>0)}
@@ -22,13 +41,48 @@ function drawPitch(){
    if(p.gk&&p.jumpUntil>m.sec){const t=clamp(1-(p.jumpUntil-m.sec),0,1),e=Math.sin(t*Math.PI);px+=(p.team?-1:1)*34*e;py+=(p.jumpToY-p.jumpFromY)*e;scale=1+.48*e}x.save();x.translate(px,py);x.scale(scale,scale);x.beginPath();x.fillStyle=p.team?'#ff512f':'#00d9ff';x.shadowColor=p.team?'#ff8a44':'#54f7ff';x.shadowBlur=14;x.arc(0,0,p.gk?19:15,0,Math.PI*2);x.fill();x.shadowBlur=0;x.font=p.gk?'15px Arial':'12px Arial';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#061327';x.fillText(p.role||((p.number||0)+''),0,1);x.restore();x.fillStyle='#fff';x.font='bold 11px Arial';x.textAlign='center';x.fillText(p.name+' '+p.ovr,px,py-22)}
  const carrier=m.players[m.lastTouch];if(carrier&&carrier.skills?.length){x.beginPath();x.strokeStyle='#ffd93b';x.lineWidth=4;x.shadowColor='#ffd93b';x.shadowBlur=22;x.arc(carrier.x,carrier.y,25,0,Math.PI*2);x.stroke();x.shadowBlur=0;x.fillStyle='#ffd93b';x.font='16px Arial';x.fillText(SKILLS[carrier.skills[0]]?.e||'✨',carrier.x+22,carrier.y-20)}
  if(m.ball.trail)m.ball.trail.forEach((pt,i)=>{const flame=m.activeSkill&&['sniper','power','clutch','poacher'].includes(m.activeSkill);x.beginPath();x.fillStyle=flame?'rgba(255,172,34,'+((i+1)/m.ball.trail.length*.45)+')':'rgba(80,245,255,'+((i+1)/m.ball.trail.length*.4)+')';x.arc(pt.x,pt.y,3+i/m.ball.trail.length*6,0,Math.PI*2);x.fill()});x.beginPath();x.fillStyle='#fff';x.shadowColor=m.activeSkill&&['sniper','power','clutch','poacher'].includes(m.activeSkill)?'#ff9d26':'#fff';x.shadowBlur=12;x.arc(m.ball.x,m.ball.y,8,0,Math.PI*2);x.fill();x.shadowBlur=0;if(m.shot){x.strokeStyle='#ffec57';x.lineWidth=5;x.beginPath();x.moveTo(m.ball.x,m.ball.y);x.lineTo(m.shot.x,m.shot.y);x.stroke()}
+ if(m.keyMoment?.receiver)drawPassTarget(x,m.keyMoment);
  if(m.keyMoment){const k=m.keyMoment,remain=clamp((k.deadline-now)/(k.deadline-k.started),0,1);x.save();x.setLineDash([8,8]);x.strokeStyle='rgba(255,236,87,.9)';x.lineWidth=2;x.beginPath();x.moveTo(m.ball.x,m.ball.y);x.lineTo(915,GOAL_SECTORS[k.hoverDir??1]);x.stroke();x.setLineDash([]);GOAL_SECTORS.forEach((y,i)=>{const z=1+Math.sin(now*.012+i)*.16,hot=k.hoverDir===i;x.beginPath();x.fillStyle=hot?'rgba(255,255,120,.5)':'rgba(255,225,70,.2)';x.strokeStyle=hot?'#fff99a':'#ffe65c';x.lineWidth=hot?4:3;x.shadowColor='#ffe65c';x.shadowBlur=hot?25:14;x.ellipse(915,y,20*z,26*z,0,0,Math.PI*2);x.fill();x.stroke();x.beginPath();x.arc(915,y,5,0,Math.PI*2);x.fillStyle='#fff';x.fill()});x.shadowBlur=0;x.beginPath();x.arc(m.ball.x,m.ball.y,21,-Math.PI/2,-Math.PI/2+Math.PI*2*remain);x.strokeStyle='#ffd93b';x.lineWidth=4;x.stroke();x.fillStyle='#fff';x.font='bold 16px Arial';x.fillText((remain*3.5).toFixed(1),m.ball.x,m.ball.y-28);x.restore()}
  for(const p of m.particles||[]){x.globalAlpha=clamp(p.life/p.maxLife,0,1);x.fillStyle=p.color;x.shadowColor=p.color;x.shadowBlur=12;x.beginPath();x.arc(p.x,p.y,p.r,0,Math.PI*2);x.fill()}x.globalAlpha=1;x.shadowBlur=0;for(const f of m.floatingTexts||[]){x.globalAlpha=clamp(f.life/f.ttl,0,1);x.fillStyle=f.color;x.shadowColor=f.color;x.shadowBlur=20;x.font='900 '+f.size+'px system-ui,Arial';x.textAlign='center';x.fillText(f.text,f.x,f.y)}x.globalAlpha=1;x.shadowBlur=0}
 }
 function toggleMatchSpeed(){if(!match2dState)return;match2dState.speed=match2dState.speed===2?1:2;$('#speedToggle').textContent=match2dState.speed===2?'1x Скорость':'2x Скорость'}
 function addMatchEvent(text){const e=$('#matchEvents');if(!e)return;const a=match2dState?.eventLog||(match2dState.eventLog=[]);a.unshift(String(text));a.length=4;e.innerHTML=a.map(v=>'<div>'+v+'</div>').join('')}
-function makePlayers(){const team=[],names=S.lineup.map(id=>DB[id]).filter(Boolean),xs=[80,205,205,205,360,360,440],ys=[270,115,270,425,190,350,270];for(let i=0;i<7;i++){const c=names[i]||names[names.length-1];team.push({team:0,x:xs[i],y:ys[i],baseX:xs[i],baseY:ys[i],tx:xs[i],ty:ys[i],name:c.n.split(' ').pop(),role:i===0?'🧤':i<=3?'🛡️':i<=5?'⚙️':'⚽',number:i+1,ovr:ovrOf(c),spd:c.st[0],pass:c.st[2],def:c.st[3],shot:c.st[1],gk:i===0,skills:skillsOf(c)})}const oppnames=['Громов','Тигров','Ветров','Огнев','Стрелков','Молниев','Буревестник'];for(let i=0;i<7;i++){let x=960-xs[i],y=ys[i];team.push({team:1,x,y,baseX:x,baseY:y,tx:x,ty:y,name:oppnames[i],role:i===0?'🧤':i<=3?'🛡️':i<=5?'⚙️':'⚽',number:i+1,ovr:S.next.r,spd:S.next.r,pass:S.next.r,def:S.next.r,shot:S.next.r,gk:i===0,skills:[]})}return team}
-function play(){if(busy)return;if(S.lineup.some(x=>x==null)){toast('Сначала выставь всех 7 игроков в составе! ⚽');return}busy=true;finished=false;const skills=S.lineup.map(id=>skillsOf(DB[id])).flat(),has=k=>skills.includes(k);let dMod=(has("power")?3:0)+(has("captain")?2:0),atkBonus=(has("sniper")?.08:0)+(has("maestro")?.05:0)+(has("poacher")?.05:0)+(has("engine")?.04:0)+(has("clutch")?.06:0),defBonus=(has("safe")?.15:0)+(has("wall")?.10:0)+(has("reflex")?.10:0)+(has("rock")?.08:0)+(has("tackle")?.06:0),luckBonus=0,used=[];for(const k of Object.keys(S.boosters||{})){while(S.boosters[k]>0&&used.length<3){used.push(k);S.boosters[k]--}if(used.length>=3)break}for(const k of used){if(k==="strike")dMod+=2;else if(k==="shield")defBonus+=.15;else if(k==="luck")luckBonus+=100;else if(k==="speed")dMod+=1;else if(k==="pass")dMod+=1;else if(k==="motivation")dMod+=5}save();const diff=teamRate()-S.next.r+TACTICS[tactic].mod+dMod;match2dState={contractKey:selectedContract,contractDone:0,contractTarget:COACH_CONTRACTS[selectedContract].target,players:makePlayers(),ball:{x:480,y:270,flight:null},a:0,b:0,sec:0,speed:1,shots:0,chanceCount:Math.random()<.5?3:4,nextAction:1.2,keyCount:0,lastTouch:6,diff,atkBonus,defBonus,boostPass:used.includes("pass"),speedBoost:used.includes("speed"),opponent:S.next.r,luckBonus,possessionPasses:0,shot:null,floatingTexts:[],particles:[],done:false};$('#matchStart').disabled=true;$('#skipMatch').disabled=false;$('#speedToggle').disabled=false;$('#speedToggle').textContent='2x Скорость';$('#matchEvents').textContent='0′ — Свисток! Матч начался.';sfx('whistle');showContractProgress(match2dState);startMatchClock(match2dState);bindMatchAim($('#matchCanvas'));
+function makePlayers(lineup=S.lineup,opponent=S.next,draft=false){
+ const team=[],xs=[80,205,205,205,360,360,440],ys=[270,115,270,425,190,350,270];
+ lineup.forEach((id,i)=>{
+  const c=DB[id];
+  const stats=draft && S.own[id]
+   ? c.st.map((v,k)=>Math.min(99,v+lvlOf(id)-1+(S.trainBonus[id]?.[k]||0)))
+   : c.st;
+  team.push({id,team:0,x:xs[i],y:ys[i],baseX:xs[i],baseY:ys[i],tx:xs[i],ty:ys[i],
+   name:c.n.split(' ').pop(),role:i===0?'🧤':i<=3?'🛡️':i<=5?'⚙️':'⚽',number:i+1,
+   ovr:lineupOvr(c),spd:stats[0],pass:stats[2],def:stats[3],shot:stats[1],gk:i===0,skills:lineupSkills(c)});
+ });
+ const oppnames=['Громов','Тигров','Ветров','Огнев','Стрелков','Молниев','Буревестник'];for(let i=0;i<7;i++){let x=960-xs[i],y=ys[i];team.push({team:1,x,y,baseX:x,baseY:y,tx:x,ty:y,name:oppnames[i],role:i===0?'🧤':i<=3?'🛡️':i<=5?'⚙️':'⚽',number:i+1,ovr:opponent.r,spd:opponent.r,pass:opponent.r,def:opponent.r,shot:opponent.r,gk:i===0,skills:[]})}return team}
+function play(draft=null){
+ if(busy || (draft && (draft!==S.draft || draft.prize || draftPickIndex(draft)!==-1)))return;
+ const lineup=draft?draft.lineup:S.lineup,opponent=draft?draft.opponent:S.next;
+ if(lineup.some(x=>x==null)){toast('Сначала выставь всех 7 игроков в составе! ⚽');return}
+ busy=true;
+ if(draft)$("#draftBack").hidden=true;
+ finished=false;
+ const players=makePlayers(lineup,opponent,!!draft);
+ const skills=players.filter(p=>p.team===0).flatMap(p=>p.skills),has=k=>skills.includes(k);
+ let dMod=(has("power")?3:0)+(has("captain")?2:0),atkBonus=(has("sniper")?.08:0)+(has("maestro")?.05:0)+(has("poacher")?.05:0)+(has("engine")?.04:0)+(has("clutch")?.06:0),defBonus=(has("safe")?.15:0)+(has("wall")?.10:0)+(has("reflex")?.10:0)+(has("rock")?.08:0)+(has("tackle")?.06:0),luckBonus=0,used=[];
+ if(!draft){
+  for(const k of Object.keys(S.boosters||{})){
+   while(S.boosters[k]>0 && used.length<3){used.push(k);S.boosters[k]--}
+   if(used.length>=3)break;
+  }
+  save();
+ }
+ for(const k of used){if(k==="strike")dMod+=2;else if(k==="shield")defBonus+=.15;else if(k==="luck")luckBonus+=100;else if(k==="speed")dMod+=1;else if(k==="pass")dMod+=1;else if(k==="motivation")dMod+=5}
+ const diff=teamRate(lineup)-opponent.r+TACTICS[tactic].mod+dMod;
+ match2dState={
+ draft,
+ cupStage:!draft && S.cup.active && S.cup.matchPending ? S.cup.stage : null,
+ skipped:false,
+ contractKey:selectedContract,contractDone:0,contractTarget:COACH_CONTRACTS[selectedContract].target,players,ball:{x:480,y:270,flight:null},a:0,b:0,sec:0,speed:1,shots:0,chanceCount:Math.random()<.5?3:4,nextAction:1.2,keyCount:0,lastTouch:6,diff,atkBonus,defBonus,boostPass:used.includes("pass"),speedBoost:used.includes("speed"),opponent:opponent.r,luckBonus,possessionPasses:0,shot:null,floatingTexts:[],particles:[],done:false};$('#matchStart').disabled=true;$('#skipMatch').disabled=false;$('#speedToggle').disabled=false;$('#speedToggle').textContent='2x Скорость';$('#matchEvents').textContent='0′ — Свисток! Матч начался.';sfx('whistle');showContractProgress(match2dState);startMatchClock(match2dState);bindMatchAim($('#matchCanvas'));
 }
 
 function bindMatchAim(canvas){
@@ -65,12 +119,12 @@ function startMatchClock(m){
  },40);
 }
 
-function passTo(m,carrier,receiver){
+function passTo(m,carrier,receiver,keyPass=false){
  const dir=carrier.team?-1:1;
  receiver.tx=clamp(receiver.x+dir*15,60,900);
  receiver.ty=clamp(receiver.y+(receiver.y<270?-6:6),55,485);
  const distance=Math.hypot(receiver.tx-m.ball.x,receiver.ty-m.ball.y);
- m.ball.flight={kind:'pass',receiver:m.players.indexOf(receiver),sx:m.ball.x,sy:m.ball.y,
+ m.ball.flight={kind:'pass',keyPass,receiver:m.players.indexOf(receiver),sx:m.ball.x,sy:m.ball.y,
   ex:receiver.tx,ey:receiver.ty,t:0,duration:clamp(distance/(420+carrier.pass*2),.28,.82),arc:16};
  addMatchEvent(Math.floor(m.sec)+'′ — '+carrier.name+' пасует '+receiver.name);
  sfx('kick');
@@ -88,6 +142,37 @@ function passingOption(m,carrier,candidates){
  return best;
 }
 
+function laneDistance(p,a,b){
+ const dx=b.x-a.x,dy=b.y-a.y;
+ const t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
+ return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy);
+}
+function keyReceiver(m,carrier){
+ const defenders=m.players.filter(p=>p.team===1&&!p.gk);
+ let best=null,score=-Infinity;
+ for(const p of m.players){
+  if(p.team!==0||p.gk||p===carrier)continue;
+  const goal=Math.hypot(915-p.x,270-p.y);
+  const range=Math.hypot(p.x-m.ball.x,p.y-m.ball.y);
+  if(p.x<555||goal>380||range<55||range>360)continue;
+  const space=Math.min(...defenders.map(d=>Math.hypot(p.x-d.x,p.y-d.y)));
+  if(space<48||defenders.some(d=>laneDistance(d,m.ball,p)<25))continue;
+  const value=Math.min(space,140)-goal*.55-range*.15;
+  if(value>score){best=p;score=value}
+ }
+ return best;
+}
+function drawPassTarget(x,k){
+ const p=k.receiver;
+ const edge=Math.min(600,p.x-52);
+ k.button.style.right=(100-edge/9.6)+'%';
+ k.button.style.top='clamp(26px,'+p.y/5.4+'%,100% - 26px)';
+ x.save();
+ x.strokeStyle='#72fff2';x.lineWidth=5;
+ x.setLineDash([9,6]);x.beginPath();x.moveTo(edge,p.y);x.lineTo(p.x-31,p.y);x.stroke();
+ x.setLineDash([]);x.beginPath();x.arc(p.x,p.y,31,0,Math.PI*2);x.stroke();
+ x.restore();
+}
 function restartAfterShot(m,shot){
  m.possessionPasses=0;
  m.activeSkill=null;
@@ -95,7 +180,7 @@ function restartAfterShot(m,shot){
  if(shot.goal){
   if(shot.team===0){
    advanceContract(m,'goals');
-   if(shot.keyMoment)advanceContract(m,'key');
+   if(shot.keyMoment && m.players[m.lastTouch].team===0)advanceContract(m,'key');
   }
   if(shot.team===0)m.a++;else m.b++;
   addMatchEvent(Math.floor(m.sec)+'′ — ГОЛ! ⚽');
@@ -119,6 +204,21 @@ function restartAfterShot(m,shot){
  }
 }
 
+function takePossession(m,tackler){
+ m.nextAction=m.sec+1.3;
+ m.lastTouch=m.players.indexOf(tackler);
+ if(tackler.team===0)advanceContract(m,'tackles');
+ m.possessionPasses=0;
+ addMatchEvent('🛡️ '+tackler.name+' перехватывает мяч');
+ addFloatingText('ПЕРЕХВАТ! 🛡️',tackler.x,tackler.y-30,'#75f6ff',25);
+ sfx('miss');
+}
+function shootFromPass(m,receiver){
+ const keeper=m.players[7];
+ const dive=aimSector(keeper);
+ const direction=keeper.y<270?2:0;
+ shootNow(true,receiver,direction,dive);
+}
 function stepMatch(){
  const m=match2dState;if(!m||m.done)return;
  const dt=.04*m.speed*(m.keyMoment&&m.keyMoment.slowMo?0.25:1),ballX=m.ball.x,ballY=m.ball.y,carrier=m.players[m.lastTouch];
@@ -155,7 +255,21 @@ function stepMatch(){
   const step=m.restart==="kickoff"?dist*Math.min(1,dt*5):Math.min(dist,baseSpeed*dt*38*Math.min(1,.45+dist/28));
   if(dist>0){p.x+=dx/dist*step;p.y+=dy/dist*step}p.bob=Math.sin(m.sec*.12+p.baseY)*1.6;
  }
- if(m.ball.flight){const f=m.ball.flight;f.t=Math.min(1,f.t+dt/f.duration);const ease=f.t*f.t*(3-2*f.t);m.ball.x=f.sx+(f.ex-f.sx)*ease;m.ball.y=f.sy+(f.ey-f.sy)*ease-Math.sin(f.t*Math.PI)*f.arc;m.ball.trail=m.ball.trail||[];m.ball.trail.push({x:m.ball.x,y:m.ball.y});if(m.ball.trail.length>12)m.ball.trail.shift();if(f.t>=1){m.ball.x=f.ex;m.ball.y=f.ey;m.ball.trail=[];if(f.kind==='pass'){
+ if(m.ball.flight){const f=m.ball.flight;f.t=Math.min(1,f.t+dt/f.duration);const ease=f.t*f.t*(3-2*f.t);m.ball.x=f.sx+(f.ex-f.sx)*ease;m.ball.y=f.sy+(f.ey-f.sy)*ease-Math.sin(f.t*Math.PI)*f.arc;m.ball.trail=m.ball.trail||[];m.ball.trail.push({x:m.ball.x,y:m.ball.y});if(m.ball.trail.length>12)m.ball.trail.shift();
+  if(f.keyPass){
+   // A marker behind the passer cannot cut out a ball moving away from them.
+   const defender=m.players.find(p=>p.team===1 && !p.gk &&
+    (p.x-f.sx)*(f.ex-f.sx)+(p.y-f.sy)*(f.ey-f.sy)>0 &&
+    laneDistance(p,{x:ballX,y:ballY},m.ball)<=21);
+   if(defender || carrier.team!==0){
+    m.ball.flight=null;
+    m.ball.trail=[];
+    takePossession(m,defender||carrier);
+    drawPitch();
+    return;
+   }
+  }
+  if(f.t>=1){m.ball.x=f.ex;m.ball.y=f.ey;m.ball.trail=[];if(f.kind==='pass'){
    const receiver=m.players[f.receiver];
    if(Math.hypot(receiver.x-f.ex,receiver.y-f.ey)<=10){
     m.ball.flight=null;
@@ -165,6 +279,7 @@ function stepMatch(){
     addMatchEvent(Math.floor(m.sec)+'′ — пас принят');
     if(receiver.team===0)advanceContract(m,'passes');
     sfx('receive');
+    if(f.keyPass)shootFromPass(m,receiver);
    }
   }else{
    m.ball.flight=null;
@@ -179,7 +294,7 @@ function stepMatch(){
    passTo(m,carrier,passingOption(m,carrier,candidates));
   }
  }
- else if(carrier){const lead=carrier.team?-22:22;m.ball.x+=(carrier.x+lead-m.ball.x)*Math.min(1,dt*9);m.ball.y+=(carrier.y-m.ball.y)*Math.min(1,dt*9);const tackler=m.players.filter(p=>p.team!==carrier.team&&!p.gk).sort((a,b)=>Math.hypot(a.x-carrier.x,a.y-carrier.y)-Math.hypot(b.x-carrier.x,b.y-carrier.y))[0];if(!m.keyMoment&&tackler&&Math.hypot(tackler.x-carrier.x,tackler.y-carrier.y)<24&&Math.random()<(.012+tackler.def/20000)*m.speed){m.nextAction=m.sec+1.3;m.lastTouch=m.players.indexOf(tackler);if(tackler.team===0)advanceContract(m,'tackles');m.possessionPasses=0;addMatchEvent('🛡️ '+tackler.name+' перехватывает мяч');addFloatingText('ПЕРЕХВАТ! 🛡️',tackler.x,tackler.y-30,'#75f6ff',25);sfx('miss')}}
+ else if(carrier){const lead=carrier.team?-22:22;m.ball.x+=(carrier.x+lead-m.ball.x)*Math.min(1,dt*9);m.ball.y+=(carrier.y-m.ball.y)*Math.min(1,dt*9);const tackler=m.players.filter(p=>p.team!==carrier.team&&!p.gk).sort((a,b)=>Math.hypot(a.x-carrier.x,a.y-carrier.y)-Math.hypot(b.x-carrier.x,b.y-carrier.y))[0];if(!m.keyMoment&&tackler&&Math.hypot(tackler.x-carrier.x,tackler.y-carrier.y)<24&&Math.random()<(.012+tackler.def/20000)*m.speed)takePossession(m,tackler)}
  if(!m.restart && !m.ball.flight && !m.keyMoment && m.sec>=m.nextAction){
   m.nextAction=m.sec+2.6;
   matchAction();
@@ -212,15 +327,42 @@ function showKeyMoment(p){
  const now=performance.now();
  const moment={p,started:now,deadline:now+3500,slowMo:true,hoverDir:null,gkDive:Math.floor(Math.random()*3)};
  m.keyMoment=moment;
- addFloatingText('ВЫБЕРИ УГОЛ!',810,164,'#ffe65c',23);
+ moment.receiver=keyReceiver(m,p);
+ if(moment.receiver){
+  const button=document.createElement('button');
+  moment.button=button;
+  button.type='button';
+  button.className='key-pass';
+  button.textContent='Пас → '+moment.receiver.name;
+  button.onclick=()=>{
+   if(match2dState===m && m.keyMoment===moment)resolveKeyChoice('pass');
+  };
+  $('.match-stage').appendChild(button);
+ }
+ addFloatingText(moment.receiver?'БЕЙ ИЛИ ПАСУЙ!':'ВЫБЕРИ УГОЛ!',810,164,'#ffe65c',23);
+ drawPitch();
 }
-function resolveKeyShot(direction,automatic=false){
- const m=match2dState, moment=m?.keyMoment;
- if(!moment || m.done)return;
+function closeAim(m){
+ m.keyMoment?.button?.remove();
  m.keyMoment=null;
  m.pointerStart=null;
- if(automatic)addMatchEvent('Время вышло — автоудар');
- shootNow(true,moment.p,direction,moment.gkDive);
+}
+function resolveKeyShot(direction,automatic=false){
+ resolveKeyChoice('shot',direction,automatic);
+}
+function resolveKeyChoice(action,direction,automatic=false){
+ const m=match2dState, moment=m?.keyMoment;
+ if(!moment || m.done)return;
+ if(!automatic && performance.now()>=moment.deadline){automatic=true;direction=Math.floor(Math.random()*3)}
+ if(action==='pass'&&!automatic&&!moment.receiver)return;
+ closeAim(m);
+ if(action==='pass'&&!automatic){
+  passTo(m,moment.p,moment.receiver,true);
+ }else{
+  if(automatic)addMatchEvent('Время вышло — автоудар');
+  shootNow(true,moment.p,direction,moment.gkDive);
+ }
+ drawPitch();
 }
 function canvasPoint(e){const c=$('#matchCanvas'),r=c.getBoundingClientRect();return{x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height}}
 function aimSector(point){
@@ -240,8 +382,8 @@ function shootNow(our,p,direction,gkDive){const m=match2dState;if(!m||m.ball.fli
 function clearMatch2dTimers(m){
  clearInterval(m.timer);
  m.timer=null;
- m.keyMoment=null;
- m.pointerStart=null;
+ closeAim(m);
+ if(m.ball.flight?.keyPass)m.ball.flight=null;
 }
 function stopMatch2d(){
  if(match2dState)clearMatch2dTimers(match2dState);
@@ -267,4 +409,8 @@ function endMatch2d(){
   finish(m.a,m.b,m.luckBonus,result);
  });
 }
-function skipMatch(){const m=match2dState;if(!m||m.done)return;if(m.ball.flight){const f=m.ball.flight;if(f.kind==='shot'&&f.goal){if(f.team===0)m.a++;else m.b++}else if(f.kind==='pass')m.lastTouch=f.receiver;m.ball.flight=null}while(m.shots<m.chanceCount){const our=Math.random()<clamp(.5+m.diff*.02,.25,.75),att=our?m.players.slice(1,7):m.players.slice(8,14),p=att[Math.floor(Math.random()*att.length)];if(!p)break;shootNow(our,p);const f=m.ball.flight;if(f?.kind==='shot'&&f.goal){if(f.team===0)m.a++;else m.b++}m.ball.flight=null}m.sec=90;endMatch2d()}
+function skipMatch(){
+ const m=match2dState;
+ if(!m||m.done)return;
+ m.skipped=true;
+ if(m.ball.flight){const f=m.ball.flight;if(f.kind==='shot'&&f.goal){if(f.team===0)m.a++;else m.b++}else if(f.kind==='pass'&&!f.keyPass)m.lastTouch=f.receiver;m.ball.flight=null}while(m.shots<m.chanceCount){const our=Math.random()<clamp(.5+m.diff*.02,.25,.75),att=our?m.players.slice(1,7):m.players.slice(8,14),p=att[Math.floor(Math.random()*att.length)];if(!p)break;shootNow(our,p);const f=m.ball.flight;if(f?.kind==='shot'&&f.goal){if(f.team===0)m.a++;else m.b++}m.ball.flight=null}m.sec=90;endMatch2d()}
