@@ -3,6 +3,7 @@ function renderSound(){
  const button=$('#soundToggle');
  button.setAttribute('aria-pressed',String(soundOn));
  button.title=soundOn?'Выключить звук':'Включить звук';
+ button.setAttribute('aria-label',button.title);
  button.innerHTML=Album.icon(soundOn?'sound':'silent');
 }
 function toggleSound(){

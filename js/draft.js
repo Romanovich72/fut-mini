@@ -88,22 +88,11 @@ function nextDraftRound(d,win,skipped){
  return {...d,stage,opponent:DRAFT_RIVALS[stage]||null,prize:stage===CUP_ROUNDS.length};
 }
 
-function draftOutcome(session){
- if(session.skipped)return "Пропуск · драфт завершён без пака";
- if(!S.draft)return "Драфт завершён";
- return S.draft.prize?"Драфт выигран · золотой пак доступен":"Впереди — "+CUP_ROUNDS[S.draft.stage].n;
-}
+
 function draftPackButton(){
  return '<button class="btn gold" onclick="claimDraftPack()">Забрать золотой пак</button><div id="draftPackError" role="alert"></div>';
 }
-function showDraftResult(){
- $(".draft-steps").outerHTML=draftSteps(S.draft);
- const controls=$(".match-controls");
- controls.innerHTML=S.draft?.prize?draftPackButton():
-  S.draft?'<button class="btn green" onclick="continueDraft()">Продолжить драфт</button>':"";
- $("#draftBack").hidden=false;
- $("#draftBack").textContent=S.draft?"К составу драфта":"Вернуться в драфт";
-}
+
 
 let claimingDraftPack=false;
 async function claimDraftPack(){
@@ -140,7 +129,7 @@ function draftSteps(d){
  return `<ol class="draft-steps">${CUP_ROUNDS.map((round,i)=>{
   const done=d && i<d.stage,active=d && d.stage===i && draftPickIndex(d)===-1;
   return `<li class="${done?"done":""}" ${active?'aria-current="step"':""}>
-   <b>${done?"✓ ":""}${round.n}</b>
+   <b>${done?Album.icon("check"):""}${round.n}</b>
    <small>Сила ${round.r}</small></li>`;
  }).join("")}</ol>`;
 }
@@ -168,7 +157,7 @@ function draftChoice(d,i){
     <span class="draft-ovr ${rar(c.o)}">${lineupOvr(c)}<small>${c.p}</small></span>
     <span><b>${c.n}</b><small>${lineupSkills(c).map(k=>SKILLS[k].n).join(" · ")}</small>
      <small>Сыгранность ${delta>=0?"+":""}${delta} · ${S.own[id]?"Своя карта":"Аренда"}</small></span>
-    <span aria-hidden="true">›</span>
+    ${Album.icon("chevron")}
    </button>`;
   }).join("")}</div>`;
 }

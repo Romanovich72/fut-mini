@@ -1,8 +1,31 @@
 <!DOCTYPE html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FUT Мини ⚽</title><link rel="stylesheet" href="css/style.css"></head><body>
-<header><h1>⚽ FUT МИНИ</h1><button id="soundToggle" class="btn sm" onclick="toggleSound()">🔇</button><div class="coins" id="coins"></div></header>
-<nav id="nav"></nav>
-<div id="view"></div>
+<html lang="ru">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+ <title>FUT Мини · Клубный альбом</title>
+ <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+ <div class="masthead">
+  <div class="brand"><span class="crest" aria-hidden="true"></span>
+   <div><h1>FUT <em>МИНИ</em></h1><small>Клубный альбом</small></div>
+  </div>
+  <div class="balance"><span id="coins" aria-live="polite"></span></div>
+  <button id="soundToggle" type="button" onclick="toggleSound()" aria-label="Включить звук" aria-pressed="false"></button>
+ </div>
+ <nav id="nav" aria-label="Разделы игры"></nav>
+</header>
+<main id="view"></main>
 <footer><button onclick="resetAll()">Начать игру заново</button></footer>
 <div id="modal" class="modal" style="display:none" onclick="if(event.target===this)closeM()"><div id="mbox"></div></div>
-<script src="js/data.js"></script><script src="js/state.js"></script><script src="js/audio.js"></script><script src="js/ui.js"></script><script src="js/match2d.js"></script></body></html>
+<script src="js/data.js"></script>
+<script src="js/state.js"></script>
+<script src="js/album.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/draft.js"></script>
+<script src="js/match2d.js"></script>
+</body>
+</html>

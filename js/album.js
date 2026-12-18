@@ -29,39 +29,37 @@ const Album=(()=>{
   fill(x,"M49 38L65 41L68 46L60 44Z M79 47L89 49L84 54L80 53Z M43 37L24 25L29 37L12 41Z",ink);
   fill(x,"M58 41L64 42L64 44Z","#ffbd48");
  }
- function coin(x){
-  disk(x,20,20,19,gradient(x,0,0,26,38,["#fff3b1","#f9ce69","#bb7720"]));
-  disk(x,20,20,16,"#98611a");
-  disk(x,20,20,14.4,gradient(x,12,4,30,31,["#ffe68a","#efac38"]));
-  fill(x,"M21 7L10 21L19 33L30 19Z","#995616");
-  fill(x,"M21 7L19 19L10 21Z M19 19L30 19L19 33Z","#fff2b0");
- }
+ // A single, local SVG sprite. All controls reference the same 24-unit artwork.
+ const speaker="M3 9h4l5-4v14l-5-4H3Z";
  const glyphs={
-  shop:"M3 8L5 3H19L21 8V10A3 3 0 0 1 15 10A3 3 0 0 1 9 10A3 3 0 0 1 3 10Z M5 13V21H19V13 M10 21V16H14V21",
-  squad:"M9 3Q12 8 15 3L18 4L22 9L18 12L17 11V21H7V11L6 12L2 9L6 4Z M10 11H14",
-  match:"M2 5H22V19H2Z M12 5V19 M15.5 12A3.5 3.5 0 1 1 8.5 12A3.5 3.5 0 1 1 15.5 12 M2 9H5V15H2 M22 9H19V15H22",
-  cup:"M6 3H18V8C18 17 6 17 6 8Z M6 5H2Q2 12 7 11 M18 5H22Q22 12 17 11 M12 15V19 M8 21H16 M10 19H14",
-  train:"M7 12H17 M5 7H8V17H5Z M16 7H19V17H16Z M2 10V14 M22 10V14",
-  coll:"M7 3H21V18H7Z M3 6V21H17 M11 7H17 M11 11H14",
-  ach:"M19 9A7 7 0 1 1 5 9A7 7 0 1 1 19 9 M8 15L6 22L12 19L18 22L16 15 M9 9L11 11L15 7",
-  sound:"M3 9H7L12 5V19L7 15H3Z M16 8Q20 12 16 16 M19 5Q26 12 19 19",
-  silent:"M3 9H7L12 5V19L7 15H3Z M16 9L22 15 M22 9L16 15",
-  gift:"M2 8H22V12H2Z M4 12V21H20V12 M12 8V21 M12 8C1 8 5-2 10 4L12 8C23 8 19-2 14 4Z",
-  check:"M4 13L9 18L20 6",
-  lock:"M5 10H19V21H5Z M8 10V7A4 4 0 1 1 16 7V10 M12 14V17",
-  back:"M20 12H4 M10 6L4 12L10 18",
-  next:"M5 12H20 M14 6L20 12L14 18",
-  repeat:"M20 10A8.3 8.3 0 1 0 19 17 M20 4V10H14"
+  shop:"M4 8h16l1 11q0 2-2 2H5q-2 0-2-2Z M8 10V7a4 4 0 0 1 8 0v3 M9 15h6",
+  squad:"M8 3l4 4 4-4 3 1 3 6-4 2-1-2v11H7V10l-1 2-4-2 3-6Z M7 17h10",
+  match:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0Z M12 7l5 3.6-2 5.4H9l-2-5.4Z M12 2v5 M7 10.6 2.5 9 M17 10.6 21.5 9 M9 16l-3 4 M15 16l3 4",
+  cup:"M6 3h12v5c0 4-2.5 7-6 7s-6-3-6-7Z M6 5H2q0 7 6 7 M18 5h4q0 7-6 7 M12 15v4 M8 21h8 M10 19h4",
+  train:"M7 17 17 7 M2 14l8 8 M4 11l9 9 M11 4l9 9 M14 2l8 8 M3 21l3-3 M18 6l3-3",
+  coll:"M10 3h9q2 0 2 2v10q0 2-2 2h-9q-2 0-2-2V5q0-2 2-2Z M4 7l-2 12 12 3 M12 8h5 M12 12h3",
+  ach:"M5 3h5l5 7 M19 3h-5l-5 7 M18 15a6 6 0 1 1-12 0 6 6 0 1 1 12 0Z M10 15l1.5 1.5L14 14",
+  sound:speaker+" M16 9q3 3 0 6 M19 6q6 6 0 12",
+  silent:speaker+" M16 9l6 6 M22 9l-6 6",
+  coin:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0Z M12 6.5 16.5 12 12 17.5 7.5 12Z",
+  gift:"M2 8h20v4H2Z M4 12v9h16v-9 M12 21V8C1 8 5-2 10 4l2 4c11 0 7-10 2-4l-2 4",
+  check:"M4 12l5 5L20 6",
+  lock:"M5 10h14v11H5Z M8 10V7a4 4 0 1 1 8 0v3 M12 14v3",
+  plus:"M12 4v16 M4 12h16",
+  target:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Z M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z M12 11.9v.2",
+  chevron:"M9 5l7 7-7 7",
+  next:"M4 12h16 M13 5l7 7-7 7"
  };
+ const turns={back:180,up:-90,down:90};
+ const symbols=Object.entries(glyphs).map(([name,d])=>
+  `<symbol id="club-${name}" viewBox="0 0 24 24"><path d="${d}"/></symbol>`
+ ).join("");
+ document.body.insertAdjacentHTML("afterbegin",
+  `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">${symbols}</svg>`);
  function icon(name){
-  if(!cache.has(name)){
-   const canvas=paint(24,24,3,x=>{
-    x.lineJoin=x.lineCap="round";
-    stroke(x,glyphs[name],"black",1.85);
-   });
-   cache.set(name,canvas.toDataURL());
-  }
-  return `<i class="glyph" aria-hidden="true" style="--image:url(${cache.get(name)})"></i>`;
+  const turn=turns[name];
+  const ref=turn?"next":name;
+  return `<svg class="glyph glyph-${name}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#club-${ref}"${turn?` transform="rotate(${turn} 12 12)"`:""}/></svg>`;
  }
  // Four club kits and the gold-trimmed Icon edition share a cut and a crest.
  const kits={
@@ -100,7 +98,7 @@ const Album=(()=>{
   document.documentElement.style.setProperty("--"+key,"url("+canvas.toDataURL()+")");
  }
  asset("crest",paint(100,110,3,badge));
- asset("coin",paint(40,40,3,coin));
+ document.querySelector(".balance").insertAdjacentHTML("afterbegin",icon("coin"));
  for(const kit of Object.keys(kits))asset(kit,paint(100,100,2,x=>jersey(x,kit)));
  // Foil illustrations in a shared 240 × 344 print space.
  function football(x,a,b,r,light,dark){

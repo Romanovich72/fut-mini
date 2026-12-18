@@ -20,7 +20,7 @@ function offerContracts(){
   const button=document.createElement("button");
   button.type="button";
   button.setAttribute("aria-pressed",String(key===first));
-  button.innerHTML="<b>"+contract.name+"</b><span>"+contract.task+"</span><strong>+"+contract.reward+" монет</strong>";
+  button.innerHTML=`<b>${contract.name}</b>${Album.icon("check")}<span>${contract.task}</span><strong>${price(contract.reward,"+")}</strong>`;
   button.onclick=()=>{
    if(busy)return;
    selectedContract=key;
@@ -36,7 +36,7 @@ function showContractProgress(m){
  panel.innerHTML='<div class="contract-progress" role="status"></div>';
  const progress=panel.firstElementChild;
  progress.classList.toggle("complete",complete);
- progress.textContent=(complete?"✓ ":"")+COACH_CONTRACTS[m.contractKey].task+" · "+m.contractDone+"/"+m.contractTarget;
+ progress.innerHTML=`<span>${COACH_CONTRACTS[m.contractKey].name}</span><b>${complete?Album.icon("check")+" Выполнен":m.contractDone+" / "+m.contractTarget}</b>`;
 }
 function advanceContract(m,key){
  if(m.contractKey!==key || m.contractDone>=m.contractTarget)return;
@@ -50,7 +50,7 @@ function toast(t){
 }
 function formatCoins(value){return value.toLocaleString("ru-RU")}
 function price(value,prefix=""){
- return `<span class="price"><span class="coin" aria-hidden="true"></span>${prefix}${formatCoins(value)}</span>`;
+ return `<span class="price">${Album.icon("coin")}${prefix}${formatCoins(value)}</span>`;
 }
 function setCoins(bump){
  const e=$("#coins");
@@ -91,10 +91,12 @@ const TABS=[
 ];
 function go(t){if(busy||trainingOpen)return;if(typeof stopMatch2d==="function")stopMatch2d();tab=t;pulled=null;nav();({shop,squad,match,cup,train,coll,ach})[t]()}
 function nav(){
+ const keepFocus=$("#nav").contains(document.activeElement);
  $("#nav").innerHTML=TABS.map(([k,n,short])=>`
   <button type="button" class="${k===tab?"on":""}" aria-label="${n}" ${k===tab?'aria-current="page"':""} onclick="go('${k}')">
    ${Album.icon(k)}<span class="full-label">${n}</span><span class="short-label">${short||n}</span>
   </button>`).join("");
+ if(keepFocus)$("#nav .on").focus({preventScroll:true});
 }
 function clearMatchTimers(){matchTimers.forEach(t=>clearTimeout(t));matchTimers=[]}
 function currentSeason(){return Math.floor(new Date().getMonth()/4)+1}
@@ -119,7 +121,7 @@ function checkAch(earned){
  if(newly.length){
   if(!earned)save();
   setCoins(true);
-  newly.forEach((a,i)=>setTimeout(()=>{toast(`${a.icon} Достижение: ${a.name}! +${a.reward}💰`);confetti(30)},i*600));
+  newly.forEach((a,i)=>setTimeout(()=>{toast(`Достижение «${a.name}» · +${a.reward} монет`);confetti(30)},i*600));
   if(tab==="ach")ach();
  }
 }
@@ -149,10 +151,10 @@ function dailyBar(){
   </li>`;
  }).join("");
  return `<section class="daily">
-  <div class="daily-title">${Album.icon("gift")}<div><h3>Ежедневный бонус</h3>
-   <p>${available?"Сегодня":"Завтра"} · день ${day} из 7${day===7?" + золотой пак":""}</p></div></div>
+  <div class="daily-title"><h3>Ежедневный бонус</h3>
+   <p>${available?"Сегодня":"Завтра"} · день ${day} из 7${day===7?" + золотой пак":""}</p></div>
   <ol aria-label="Отметок ${S.dailyDays} из 7">${marks}</ol>
-  ${available?`<button class="btn bonus" onclick="claimDaily()">Забрать ${price(DAILY_REWARDS[day-1])}</button>`:
+  ${available?`<button class="btn bonus" aria-label="Забрать ${DAILY_REWARDS[day-1]} монет" onclick="claimDaily()">Забрать ${price(DAILY_REWARDS[day-1])}</button>`:
     `<div class="next-bonus">Завтра ${price(DAILY_REWARDS[day-1])}</div>`}
  </section>`;
 }
@@ -310,34 +312,60 @@ function squad(){
  const bstEntries=Object.entries(S.boosters||{}).filter(([k,v])=>v>0);
  const bstHtml=`<div class="bstbox"><h3>Бустеры · до трёх за матч</h3>${bstEntries.length?bstEntries.map(([k,v])=>`<div class="brow">${BOOSTERS[k].e} <b>${BOOSTERS[k].n}</b> ×${v} — ${BOOSTERS[k].d}</div>`).join(""):`<div class="brow">Нет бустеров. Открой паки!</div>`}</div>`;
  $("#view").innerHTML=`<div class="teamr"><small>${TEAM_NAME} · ОБЩИЙ РЕЙТИНГ</small><div class="big">${r?Math.round(r):"—"}</div></div><section class="chemistry"><strong>Сыгранность · +${chemistry.bonus} OVR</strong>${chemistry.lines.length?chemistry.lines.map(line=>"<div>"+line+"</div>").join(""):"<div>Поставь 3 игроков «Спартака» или 3 карты текущего сезона.</div>"}</section><div class="field">${POS.map((p,i)=>{const id=S.lineup[i],c=id!=null?DB[id]:null;
- return `<div class="slot" style="left:${XY[i][0]}%;top:${XY[i][1]}%" onclick="pick(${i})">${c?card(c):`<div class="empty">+<br>${p}</div>`}</div>`}).join("")}</div><p style="text-align:center;color:var(--muted)">Нажми на позицию, чтобы выбрать игрока или прокачать его</p>${sklHtml}${bstHtml}`;
+ return `<button type="button" class="slot" aria-label="${p} · ${c?c.n:'Добавить игрока'}" style="left:${XY[i][0]}%;top:${XY[i][1]}%" onclick="pick(${i})">${c?card(c):`<span class="empty">${Album.icon("plus")}${p}</span>`}</button>`}).join("")}</div><p style="text-align:center;color:var(--muted)">Нажми на позицию, чтобы выбрать игрока или прокачать его</p>${sklHtml}${bstHtml}`;
 }
 function pick(i){
  const pos=POS[i],used=S.lineup.filter((x,j)=>j!==i&&x!=null);
  const list=DB.filter(c=>c.p===pos&&S.own[c.id]&&!used.includes(c.id)).sort((a,b)=>ovrOf(b)-ovrOf(a));
  $("#mbox").innerHTML=`<h2>Выбери игрока · ${pos}</h2><div class="row">${list.map(c=>`
   <div class="pickcell">
-   <div onclick="setP(${i},${c.id})">${card(c)}</div>
-   ${lvlOf(c.id)<maxLvlOf(c)?`<button class="btn sm" style="margin-top:6px" onclick="doUp(DB[${c.id}])">Ур. ${lvlOf(c.id)+1} · ${price(upCost(c))}</button>`:`<div style="font-size:12px;color:var(--muted);margin-top:6px">★ МАКС</div>`}
+   <button type="button" class="card-action" aria-label="Поставить в состав · ${c.n}" onclick="setP(${i},${c.id})">${card(c)}</button>
+   ${lvlOf(c.id)<maxLvlOf(c)?`<button class="btn sm" aria-label="Улучшить ${c.n} до уровня ${lvlOf(c.id)+1} за ${upCost(c)} монет" style="margin-top:6px" onclick="doUp(DB[${c.id}])">Ур. ${lvlOf(c.id)+1} · ${price(upCost(c))}</button>`:`<div style="font-size:12px;color:var(--muted);margin-top:6px">МАКС</div>`}
   </div>`).join("")||"<p>Нет карточек на эту позицию. Открой паки!</p>"}</div>
   <div style="text-align:center;margin-top:10px">${S.lineup[i]!=null?`<button class="btn" onclick="setP(${i},null)">Убрать игрока</button> `:""}<button class="btn gold" onclick="closeM()">Закрыть</button></div>`;
  openM();
 }
 function setP(i,id){S.lineup[i]=id;save();closeM();squad()}
-let savedScrollY=0;
-function openM(){const m=$("#modal");if(m.style.display!=="flex"){savedScrollY=window.scrollY;document.body.style.top=`-${savedScrollY}px`;document.body.classList.add("modal-open")}m.style.display="flex"}
+let savedScrollY=0,modalOpener=null;
+function modalBackground(inert){
+ for(const area of document.querySelectorAll("header,main,footer"))area.inert=inert;
+}
+function openM(){
+ const modal=$("#modal"),box=$("#mbox");
+ if(modal.style.display!=="flex"){
+  modalOpener=document.activeElement;
+  savedScrollY=window.scrollY;
+  document.body.style.top=`-${savedScrollY}px`;
+  document.body.classList.add("modal-open");
+  modalBackground(true);
+ }
+ modal.style.display="flex";
+ const title=box.querySelector("h2");
+ if(title&&!box.querySelector('[role="dialog"]')){
+  box.setAttribute("role","dialog");
+  box.setAttribute("aria-modal","true");
+  box.setAttribute("aria-label",title.textContent);
+ }
+ box.querySelector("button:enabled")?.focus({preventScroll:true});
+}
 function closeM(){
  if(penaltyOpen||trainingOpen)return;
  $("#modal").style.display="none";
+ modalBackground(false);
  document.body.classList.remove("modal-open");
  document.body.style.top="";
  window.scrollTo(0,savedScrollY);
- const picker=$("#mbox .icon-picker");
- if(picker){
-  picker.remove();
-  $(".icon-path button")?.focus({preventScroll:true});
- }
+ const box=$("#mbox");
+ box.removeAttribute("role");
+ box.removeAttribute("aria-modal");
+ box.removeAttribute("aria-label");
+ box.querySelector(".icon-picker")?.remove();
+ modalOpener?.focus({preventScroll:true});
+ modalOpener=null;
 }
+$("#modal").addEventListener("keydown",event=>{
+ if(event.key==="Escape"&&!event.defaultPrevented)closeM();
+});
 const TEAMS=["Красные Драконы 🐉","Синие Акулы 🦈","Золотые Орлы 🦅","Чёрные Пантеры 🐆","Огненные Львы 🦁","Ледяные Волки 🐺","Зелёные Ракеты 🚀","Ночные Совы 🦉"];
 const SURN=["Громов","Молниев","Тигров","Ветров","Огнев","Стрелков","Буревестников"];
 function newOpp(){
@@ -348,20 +376,11 @@ function newOpp(){
  S.next={n:t.slice(0,i),e:t.slice(i+1),r:clamp(Math.round(base+Math.random()*4-2),D.oppMin,D.oppMax)};
 }
 function divBar(){
- const D=DIVISIONS[S.div];
- const isFinal=S.div>=DIVISIONS.length-1;
- const pct=isFinal?100:Math.min(100,Math.round(S.divPoints/D.req*100));
- const nextDiv=DIVISIONS[S.div+1];
- let label,subline="";
- if(isFinal){
-  label=`Дивизион <b>${D.name}</b> · Финал`;
- }else{
-  label=`Дивизион <b>${D.name}</b> · Очки <b>${S.divPoints}/${D.req}</b> · ${price(D.bonus,"+")}`;
-  subline=`<div class="next">Дальше — ${nextDiv.name} за ${D.req} очков</div>`;
- }
- return `<div style="text-align:center;margin:6px 0"><div class="divbar">${label}${subline}</div><div class="progress" style="max-width:400px;margin:6px auto"><div style="width:${pct}%"></div></div></div>`;
+ const d=DIVISIONS[S.div],next=DIVISIONS[S.div+1];
+ return next?`<div class="division-track"><span>${S.divPoints} / ${d.req} очков</span>
+  <div class="progress"><div style="width:${Math.min(100,S.divPoints/d.req*100)}%"></div></div>
+  <span>${next.name} · ${price(d.bonus,"+")}</span></div>`:"";
 }
-function vsHtml(lineup=S.lineup,opponent=S.next){return `<div class="tm"><div class="em"><span class="crest"></span></div><b>${TEAM_NAME}</b><div class="rt">${Math.round(teamRate(lineup))}</div></div><div class="vsx">VS</div><div class="tm"><div class="em">${opponent.e}</div><b>${opponent.n}</b><div class="rt">${opponent.r}</div></div>`}
 function tacticsHtml(){return `<div class="tactics">${Object.entries(TACTICS).map(([k,t])=>`<button class="btn ${k===tactic?'on':''}" onclick="setTactic('${k}')" title="${t.desc}">${t.name.slice(t.name.indexOf(" ")+1)}</button>`).join("")}</div>`}
 
 const CUP_ROUNDS=[{n:'1/4 финала',r:64},{n:'Полуфинал',r:76},{n:'Финал',r:89}];
@@ -372,7 +391,7 @@ function cup(mode=S.draft?"draft":"classic"){
   <button class="btn" aria-pressed="${draft}" onclick="cup('draft')">Драфт</button>
  </div>`+(draft?draftPage():classicCup());
 }
-function classicCup(){let c=S.cup||(S.cup={active:false,stage:0,trophies:0,freePacks:0});let h='<h2>Кубок самых-самых</h2><p style="text-align:center">Победитель получает 2500 монет, золотой пак и трофей.</p><div class="cup-grid">';for(let i=0;i<3;i++){h+='<div class="cup-step '+(c.active&&i===c.stage?'active':'')+'"><b>'+CUP_ROUNDS[i].n+'</b><br>'+(!c.active&&c.stage<3?'Впереди':c.active&&i===c.stage?'▶ Текущий раунд':i<c.stage?'✓ Пройден':'Впереди')+'<small>Сила '+CUP_ROUNDS[i].r+'</small></div>'+(i<2?'<div class="cup-down">↓</div>':'')}h+='</div><p style="text-align:center">Трофеи: '+(c.trophies||0)+'</p><div class="row">'+(c.active?'<button class="btn green" onclick="playCupRound()">Играть раунд</button>':'<button class="btn green" onclick="startCup()">Начать кубок</button>')+(c.freePacks?'<button class="btn gold" onclick="claimCupPack()">Забрать золотой пак</button>':'')+'</div>';return h}
+function classicCup(){let c=S.cup||(S.cup={active:false,stage:0,trophies:0,freePacks:0});let h='<h2>Кубок самых-самых</h2><p style="text-align:center">Победитель получает 2500 монет, золотой пак и трофей.</p><div class="cup-grid">';for(let i=0;i<3;i++){h+='<div class="cup-step '+(c.active&&i===c.stage?'active':'')+'"><b>'+CUP_ROUNDS[i].n+'</b><br>'+(!c.active&&c.stage<3?'Впереди':c.active&&i===c.stage?'Текущий раунд':i<c.stage?'Пройден':'Впереди')+'<small>Сила '+CUP_ROUNDS[i].r+'</small></div>'+(i<2?'<div class="cup-down">'+Album.icon('down')+'</div>':'')}h+='</div><p style="text-align:center">Трофеи: '+(c.trophies||0)+'</p><div class="row">'+(c.active?'<button class="btn green" onclick="playCupRound()">Играть раунд</button>':'<button class="btn green" onclick="startCup()">Начать кубок</button>')+(c.freePacks?'<button class="btn gold" onclick="claimCupPack()">Забрать золотой пак</button>':'')+'</div>';return h}
 function startCup(){S.cup={...(S.cup||{}),active:true,stage:0,matchPending:false};save();cup("classic")}
 function playCupRound(){let c=S.cup;if(!c||!c.active)return;if(S.lineup.some(x=>x==null)){toast('Сначала собери состав из 7 игроков');return}c.matchPending=true;S.next={n:['Кубковые Волки','Кубковые Титаны','Финальные Легенды'][c.stage],e:['🐺','⚡','👑'][c.stage],r:CUP_ROUNDS[c.stage].r};save();tab='match';nav();match()}
 function recordCupResult(win,session){
@@ -412,18 +431,24 @@ function setTactic(k){tactic=k;
  const btns=document.querySelectorAll(".tactics .btn");
  if(btns[idx])btns[idx].classList.add("on");
 }
+const directions=[["back","Влево"],["up","Вверх"],["next","Вправо"],["down","Вниз"]];
+function directionButtons(handler,count=3){
+ return directions.slice(0,count).map(([name,label],i)=>
+  `<button type="button" class="${count===4?"arrow":"btn big"}" aria-label="${label}" onclick="window.${handler}(${i})">${Album.icon(name)}</button>`
+ ).join("");
+}
 let cancelPenaltyShootout=null;
 function penaltyShootout(){
  return new Promise(resolve=>{
   penaltyOpen=true;
   let pScore=0,aiScore=0,round=0;
-  const dirs=["⬅️","⬆️","➡️"];
+
   function render(){
    $("#mbox").innerHTML=`<h2>Серия пенальти</h2>
     <div class="pen">
      <div class="stat">Ты: <b>${pScore}</b> · Соперник: <b>${aiScore}</b></div>
      <p>${round<3 ? "Раунд "+(round+1)+" из 3" : "Раунд "+(round+1)+" · дополнительные удары"}. Куда бьём?</p>
-     <div class="dirs">${dirs.map((d,i)=>`<button class="btn big" onclick="window.__pen(${i})">${d}</button>`).join("")}</div>
+     <div class="dirs">${directionButtons("__pen")}</div>
     </div>`;
    openM();
   }
@@ -472,7 +497,8 @@ function finish(a,b,luckBonus,shootout=null){
  if(win){S.stats.wins++;}
  // ===== ОЧКИ ДИВИЗИОНА: победа +3, ничья +1 =====
  if(win)S.wins++;
- if(!draft)S.divPoints+=win?3:isDraw?1:0;
+ const points=draft?0:win?3:isDraw?1:0;
+ S.divPoints+=points;
  // проверка повышения
  const D=DIVISIONS[S.div];
  const promoted=!draft && S.divPoints>=D.req && S.div<DIVISIONS.length-1;
@@ -494,43 +520,61 @@ function finish(a,b,luckBonus,shootout=null){
   S=previous;
   busy=false;
   addMatchEvent("Результат не сохранён. Обнови страницу перед следующей игрой.");
-  if(draft)$(".match-controls").innerHTML='<button class="btn" onclick="location.reload()">Обновить страницу</button>';
+  $(".match-controls").innerHTML='<button class="btn" onclick="location.reload()">Обновить страницу</button>';
   return;
  }
- if(shootout)toast(win?"🏆 Победа по пенальти!":"😤 Поражение по пенальти");
- if(round && !win)toast("Кубок окончен: утешительный приз +150💰");
- if(round?.final){
-  confetti(90);sfx("win");toast("Кубок выигран! +2500💰, золотой пак и трофей");
- }
- if(promoted)setTimeout(()=>{toast(`🏆 Повышение! Дивизион «${DIVISIONS[S.div].name}» +${D.bonus}💰`);confetti(80)},800);
+ if(round?.final)sfx("win");
  setCoins(true);checkAch(earned);
- const ptsLabel=draft?draftOutcome(session):win?"+3 очк.":isDraw?"+1 очк.":"+0 очк.";
- const outcome=win?"🏆 ПОБЕДА!":isDraw?"🤝 НИЧЬЯ!":"😤 ПОРАЖЕНИЕ!";
- const bonuses=[];
- if(round?.tokens)bonuses.push(`Путь к Кумиру +${round.tokens} ${round.tokens===1?"жетон":"жетона"}`);
- if(lucky)bonuses.push("удача +50 💰");
- if(luckBonus)bonuses.push("бустеры +"+luckBonus+" 💰");
- if(contract)bonuses.push("📋 "+contract.name+" +"+contract.reward+" 💰");
- const extra=S.coins-coinsBefore-gain-(contract?.reward||0);
- if(extra>0)bonuses.push("другие награды +"+extra+" 💰");
- const series=shootout ? " (пен. "+shootout.a+":"+shootout.b+")" : "";
- addMatchEvent(outcome+" "+a+":"+b+series+" · +"+(S.coins-coinsBefore)+" 💰 · "+ptsLabel+
-  (bonuses.length?" ("+bonuses.join(", ")+")":""));
  if(win)confetti(90);
- if(draft){
-  busy=false;
-  showDraftResult();
-  return;
- }
- const vs=$("#vs");if(vs)vs.innerHTML=vsHtml();
- const db=document.querySelector(".divbar");if(db)db.parentElement.outerHTML=divBar();
- const wins=$("#view .wins");if(wins)wins.textContent="Побед всего · "+S.wins;
- $("#skipMatch")?.setAttribute("disabled","");
- $("#speedToggle")?.setAttribute("disabled","");
- const playBtn=$("#matchStart");
- if(playBtn){playBtn.disabled=false;playBtn.textContent="Играть ещё"}
  busy=false;
- offerContracts();
+ const total=S.coins-coinsBefore;
+ session.result={
+  fixture:session.fixture,a,b,shootout,total,gain,contract,points,
+  outcome:win?"Победа":isDraw?"Ничья":"Поражение",
+  other:total-gain-(contract?.reward||0),round,win,
+  draft:!!draft,prize:!!draft&&!!S.draft?.prize,
+  continues:draft?!!S.draft&&!S.draft.prize:!!round&&win&&!round.final,
+  skipped:session.skipped,promoted:promoted?DIVISIONS[S.div].name:null
+ };
+ renderMatchResult(session.result);
+}
+function renderMatchResult(r){
+ const {round,draft,shootout,contract}=r;
+ const line=(label,value)=>`<div class="reward-row"><span>${label}</span><b>${value}</b></div>`;
+ let action='Играть ещё',next=()=>go("match");
+ if(r.continues){
+  action="К следующему раунду";
+  next=draft?continueDraft:playCupRound;
+ }else if(draft){
+  action="Вернуться в драфт";
+  next=()=>cup("draft");
+ }else if(round){
+  action=round.final?"Забрать золотой пак":"Вернуться в кубок";
+  next=round.final?claimCupPack:()=>cup("classic");
+ }
+ const status=draft&&r.skipped?"Драфт завершён без пака из-за пропуска":
+  r.prize?"Драфт выигран":round?.final?"Кубок выигран":
+  r.continues?"Выход в следующий раунд":draft?"Драфт завершён":round?"Кубок завершён":"";
+ $("#view").innerHTML=`<section class="game result">
+  <h2 tabindex="-1">${r.outcome}</h2>
+  ${matchBoard(r.fixture,r.a+" : "+r.b)}
+  ${shootout?`<p class="series">Пенальти · ${shootout.a} : ${shootout.b}</p>`:""}
+  ${status?`<p class="result-note">${status}</p>`:""}
+  <div class="payout">
+   <div class="total">Всего за матч ${price(r.total,"+")}</div>
+   ${line("За игру",price(r.gain,"+"))}
+   ${contract?line(contract.name,price(contract.reward,"+")):""}
+   ${r.other?line("Другие награды",price(r.other,"+")):""}
+   ${r.points?line("Очки дивизиона","+"+r.points):""}
+   ${r.promoted?line("Новый дивизион",r.promoted):""}
+   ${round?.tokens?line("Путь к Кумиру","+"+round.tokens+(round.tokens===1?" жетон":" жетона")):""}
+   ${r.prize||round?.final?line(r.prize?"Приз драфта":"Приз кубка",Album.icon("gift")+" Золотой пак"):""}
+  </div>
+  ${r.prize?draftPackButton():`<button id="resultAction" class="btn primary kickoff">${action} ${Album.icon("next")}</button>`}
+ </section>`;
+ if(!r.prize)$("#resultAction").onclick=next;
+ window.scrollTo(0,0);
+ $(".result h2").focus({preventScroll:true});
 }
 function train(){
  const today=new Date().toDateString();if(S.trainToday!==today){S.trainToday=today;S.trainUsed=0;save()}
@@ -541,12 +585,12 @@ function train(){
  <div class="train">
   <h3 style="text-align:center;margin:10px 0">Выбери тип тренировки:</h3>
   <div class="trow">
-   <div class="tcard"><div class="ic">🥅</div><h3>Пенальти</h3><p>3 удара по движущейся мишени. Точность решает.</p><button class="btn ${(S.trainUsed||0)<3?'green':''}" ${(S.trainUsed||0)>=3?'disabled':''} onclick="startTrain('pen')">Играть</button></div>
-   <div class="tcard"><div class="ic">🏃</div><h3>Дриблинг</h3><p>Повтори последовательность стрелок. Ритм решает.</p><button class="btn ${(S.trainUsed||0)<3?'green':''}" ${(S.trainUsed||0)>=3?'disabled':''} onclick="startTrain('drib')">Играть</button></div>
-   <div class="tcard"><div class="ic">🧤</div><h3>Сейв</h3><p>Угадай, куда полетит мяч. Реакция решает.</p><button class="btn ${(S.trainUsed||0)<3?'green':''}" ${(S.trainUsed||0)>=3?'disabled':''} onclick="startTrain('save')">Играть</button></div>
+   <div class="tcard"><h3>Пенальти</h3><p>3 удара по движущейся мишени. Точность решает.</p><button class="btn ${(S.trainUsed||0)<3?'green':''}" ${(S.trainUsed||0)>=3?'disabled':''} aria-label="Играть · Пенальти" onclick="startTrain('pen')">Играть</button></div>
+   <div class="tcard"><h3>Дриблинг</h3><p>Повтори последовательность стрелок. Ритм решает.</p><button class="btn ${(S.trainUsed||0)<3?'green':''}" ${(S.trainUsed||0)>=3?'disabled':''} aria-label="Играть · Дриблинг" onclick="startTrain('drib')">Играть</button></div>
+   <div class="tcard"><h3>Сейв</h3><p>Угадай, куда полетит мяч. Реакция решает.</p><button class="btn ${(S.trainUsed||0)<3?'green':''}" ${(S.trainUsed||0)>=3?'disabled':''} aria-label="Играть · Сейв" onclick="startTrain('save')">Играть</button></div>
   </div>
   <h3 style="text-align:center;margin:14px 0">Выбери карту для тренировки:</h3>
-  <div class="row">${S.lineup.filter(id=>id!=null).map(id=>`<div class="pickcell"><div onclick="selectTrainCard(${id})">${card(DB[id])}</div>${trainBonusOf(DB[id])>=5?'<div style="font-size:12px;color:var(--muted)">★ МАКС тренировок</div>':''}</div>`).join("")}</div>
+  <div class="row">${S.lineup.filter(id=>id!=null).map(id=>`<div class="pickcell"><button type="button" class="card-action" aria-label="Тренировать · ${DB[id].n}" onclick="selectTrainCard(${id})">${card(DB[id])}</button>${trainBonusOf(DB[id])>=5?'<div style="font-size:12px;color:var(--muted)">МАКС тренировок</div>':''}</div>`).join("")}</div>
  </div>`;
 }
 function selectTrainCard(id){
@@ -591,7 +635,12 @@ function trainFail(c){
 function trainPen(c){
  let attempts=0,hits=0,timer=null,token=0;
  function step(){const id=++token,pos=15+Math.random()*70,y=15+Math.random()*55;
-  $("#mbox").innerHTML="<h2>Пенальти · "+c.n+"</h2><div class=\'mg\'><div class=\'hint\'>Удар "+(attempts+1)+"/3. Попади в 🎯</div><div class=\'stage\'><div class=\'goal\'></div><div class=\'target\' style=\'left:"+pos+"%;top:"+y+"%;transform:translate(-50%,-50%)\' onclick=\'window.__penHit(true,"+id+")\'>🎯</div></div></div>";openM();
+  $("#mbox").innerHTML=`<h2>Пенальти · ${c.n}</h2><div class="mg">
+   <div class="hint">Удар ${attempts+1}/3. Попади в мишень</div>
+   <div class="stage"><div class="goal"></div>
+    <button class="target" type="button" aria-label="Удар по мишени" style="left:${pos}%;top:${y}%;transform:translate(-50%,-50%)" onclick="window.__penHit(true,${id})">${Album.icon("target")}</button>
+   </div></div>`;
+  openM();
   window.__penHit=(hit,t)=>{if(t!==token||attempts>=3)return;clearTimeout(timer);if(hit)hits++;attempts++;if(attempts<3)timer=setTimeout(step,350);else done()};
   timer=setTimeout(()=>{if(id!==token||attempts>=3)return;attempts++;if(attempts<3)step();else done()},2500)}
  function done(){clearTimeout(timer);token++;trainingOpen=false;closeM();if(hits>=2)trainSuccess(c);else trainFail(c)}
@@ -600,26 +649,27 @@ function trainPen(c){
 function trainDrib(c){
  let seq=[],input=[],started=false;
  function gen(){seq=[];for(let i=0;i<5;i++)seq.push(Math.floor(Math.random()*4));}
- const arrows=["⬅️","⬆️","➡️","⬇️"];
+
  function render(){
   const seqHtml=seq.map((v,i)=>{
-   if(i<input.length) return `<span class="hit">${arrows[v]}</span>`;
-   if(i===input.length) return `<span class="cur">${arrows[v]}</span>`;
-   return `<span style="opacity:.3">${arrows[v]}</span>`;
+   const [name,label]=directions[v];
+   if(i<input.length) return `<span class="hit" role="img" aria-label="${label}">${Album.icon(name)}</span>`;
+   if(i===input.length) return `<span class="cur" role="img" aria-current="step" aria-label="${label}">${Album.icon(name)}</span>`;
+   return `<span style="opacity:.3" role="img" aria-label="${label}">${Album.icon(name)}</span>`;
   }).join("");
   $("#mbox").innerHTML=`<h2>Дриблинг · ${c.n}</h2>
    <div class="mg">
     <div class="hint">Повтори последовательность</div>
     <div class="seq">${seqHtml}</div>
-    <div style="margin-top:10px">${arrows.map((a,i)=>`<div class="arrow" onclick="window.__dr(${i})">${a}</div>`).join("")}</div>
+    <div class="directions">${directionButtons("__dr",4)}</div>
     <div style="margin-top:10px;color:var(--muted)">${input.length}/${seq.length}</div>
    </div>`;
-  $("#modal").style.display="flex";
+  openM();
  }
  window.__dr=(i)=>{
   if(!started){started=true}
-  if(i===seq[input.length]){input.push(i);render();if(input.length===seq.length){closeM();trainingOpen=false;trainSuccess(c)}}
-  else{closeM();trainingOpen=false;trainFail(c)}
+  if(i===seq[input.length]){input.push(i);render();if(input.length===seq.length){trainingOpen=false;closeM();trainSuccess(c)}}
+  else{trainingOpen=false;closeM();trainFail(c)}
  };
  gen();render();
 }
@@ -634,15 +684,15 @@ function trainSave(c){
      <div style="position:absolute;left:50%;top:60%;transform:translate(-50%,-50%);font-size:40px">⚽</div>
      <div style="position:absolute;left:50%;top:85%;transform:translate(-50%,-50%);font-size:36px">🧤</div>
     </div>
-    <div style="margin-top:10px">${["⬅️","⬆️","➡️"].map((d,i)=>`<button class="btn big" onclick="window.__sv(${i})">${d}</button>`).join("")}</div>
+    <div class="directions">${directionButtons("__sv")}</div>
    </div>`;
-  $("#modal").style.display="flex";
+  openM();
   window.__sv=(i)=>{
    const truth=Math.floor(Math.random()*3);
    if(i===truth)hits++;
    rounds++;
    if(rounds<3)setTimeout(step,300);
-   else{closeM();trainingOpen=false;if(hits>=2)trainSuccess(c); else trainFail(c)}
+   else{trainingOpen=false;closeM();if(hits>=2)trainSuccess(c); else trainFail(c)}
   };
  }
  step();
@@ -658,7 +708,7 @@ function iconPathPanel(available){
  return `<section class="icon-path" aria-labelledby="pathTitle">
   <div class="path-heading">
    <h3 id="pathTitle">Путь к Кумиру</h3>
-   ${claimed?'<strong class="path-done">✓ Путь завершён</strong>':`<strong>Жетоны ${tokens} / ${ICON_COST}</strong>`}
+   ${claimed?'<strong class="path-done">Путь завершён</strong>':`<strong>Жетоны ${tokens} / ${ICON_COST}</strong>`}
   </div>
   ${claimed?'<p>Приз получен. Карта в твоей коллекции.</p>':`
    <div class="progress" aria-hidden="true"><div style="width:${Math.min(100,tokens/ICON_COST*100)}%"></div></div>
@@ -719,7 +769,7 @@ function openIconPicker(){
   selected=options[i].id;
   buttons.forEach(item=>{
    item.setAttribute("aria-pressed",String(item===button));
-   item.textContent=item===button?"✓ Выбран":"Выбрать";
+   item.textContent=item===button?"Выбран":"Выбрать";
   });
   confirmButton.disabled=false;
   error.textContent="";
@@ -741,7 +791,7 @@ function openIconPicker(){
   }
  };
  picker.onkeydown=event=>{
-  if(event.key==="Escape")closeM();
+  if(event.key==="Escape"){event.preventDefault();closeM()}
   if(event.key!=="Tab")return;
   const enabled=picker.querySelectorAll("button:enabled");
   const first=enabled[0],last=enabled[enabled.length-1];
@@ -783,17 +833,17 @@ function collectionSummary(all){
   </div>`;
 }
 function ach(){
- const items=ACHS.map(([id,icon,name,desc,target,reward,check])=>{
+ const items=ACHS.map(([id,,name,desc,target,reward,check])=>{
   const done=!!S.achDone[id];
   let prog=0;
   try{prog=check(S)?target:Math.min(target,getProg(id,S))}catch(e){}
   const pct=Math.min(100,Math.round(prog/target*100));
   return `<div class="aitem ${done?"done":""}">
-   <div class="icon">${icon}</div>
+
    <div class="info"><b>${name}</b><div class="desc">${desc}</div>
     ${!done?`<div class="prog"><div style="width:${pct}%"></div></div>`:""}
    </div>
-   <div class="rw">${done?"✓":price(reward,"+")}</div>
+   <div class="rw">${done?Album.icon("check"):price(reward,"+")}</div>
   </div>`;
  }).join("");
  $("#view").innerHTML=`<h2>Достижения</h2><div class="ach">${items}</div>`;
