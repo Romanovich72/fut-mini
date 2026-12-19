@@ -5,7 +5,7 @@ const CLUB_LABEL="🔴⚪";
 const POS=["ВРТ","ЗАЩ","ЗАЩ","ЗАЩ","ПЗ","ПЗ","НАП"], EM={"ВРТ":"🧤","ЗАЩ":"🛡️","ПЗ":"🎯","НАП":"⚽"};
 const LBL=["СКР","УДР","ПАС","ЗАЩ"];
 const RN={bronze:"Бронза",silver:"Серебро",gold:"Золото",epic:"Эпик",icon:"Кумир"};
-const SELL={bronze:40,silver:75,gold:150,epic:300,icon:500};
+const SELL={bronze:30,silver:60,gold:130,epic:260,icon:450};
 const RAW=[
 ["Месси","НАП",91,0,0],["Роналду","НАП",90,0,0],["Пеле","НАП",96,0,0],["Яшин","ВРТ",93,0,0],["Марадона","ПЗ",94,0,0],
 ["Мбаппе","НАП",89,0,0],["Холанд","НАП",89,0,0],["Де Брюйне","ПЗ",88,0,0],["Ван Дейк","ЗАЩ",88,0,0],["Алиссон","ВРТ",87,0,0],["Салах","НАП",87,0,0],
@@ -51,20 +51,74 @@ const RAW=[
 ["Солскьяер","НАП",84,0,0],["Кин","ПЗ",87,0,0]
 ];
 const W={"ВРТ":[-14,-18,-6,4],"ЗАЩ":[-6,-14,-6,6],"ПЗ":[-4,-6,4,-8],"НАП":[4,5,-4,-22]};
-const DB=RAW.map((a,i)=>{let h=0;for(const ch of a[0])h=(h*31+ch.charCodeAt(0))%997;
- return {id:i,n:a[0],p:a[1],o:a[2],c:a[3]||0,season:a[4]||0,st:W[a[1]].map((w,k)=>Math.max(30,Math.min(99,a[2]+w+((h>>(k*2))%9)-4)))}});
+function makeCard([n,p,o,c=0,season=0],id){
+ let h=0;
+ for(const ch of n)h=(h*31+ch.charCodeAt(0))%997;
+ const st=W[p].map((w,k)=>Math.max(30,Math.min(99,o+w+((h>>(k*2))%9)-4)));
+ return {id,n,p,o,c,season,st};
+}
+const DB=RAW.map(makeCard);
 const SON={id:DB.length,n:SON_NAME,p:"НАП",o:99,s:1,c:0,season:0,st:[99,99,97,88]}; DB.push(SON);
+// Saved card IDs are array indices. Append new players only after SON.
+for(const legend of [
+ ["Дасаев","ВРТ",89,1,0],["Черенков","ПЗ",88,1,0],
+ ["Тихонов","ПЗ",86,1,0],["Онопко","ЗАЩ",85,1,0]
+])DB.push(makeCard(legend,DB.length));
+const CLUBS={
+ spartak:{name:"Спартак",short:"СП",color:"#e3222b"},
+ barca:{name:"Барселона",short:"БРС",color:"#a50044"},
+ real:{name:"Реал",short:"РМА",color:"#e5c158"},
+ bayern:{name:"Бавария",short:"БАВ",color:"#dc052d"},
+ liverpool:{name:"Ливерпуль",short:"ЛИВ",color:"#c8102e"},
+ mu:{name:"МЮ",short:"МЮ",color:"#da291c"}
+};
+const CARD_CLUB={};
+for(const [club,names] of Object.entries({
+ barca:["Хави","Иньеста","Пике","Бускетс","Альба","Суарес","Неймар","Это'О","Вилья","Ямал","Педри","Гави","Тер Стеген","Кунде","Араухо","Де Йонг","Рафинья","Бальде","Вальдес","Дани Алвес","Месси","Рональдиньо","Кройф","Пуйоль","Левандовски"],
+ real:["Касильяс","Рамос","Марсело","Бензема","Кроос","Карвахаль","Родриго","Вальверде","Роналду","Винисиус","Беллингем","Модрич","Рюдигер","Каземиро","Куртуа","Алаба","Зидан","Фигу","Рауль"],
+ bayern:["Лам","Швайнштайгер","Мюллер","Рибери","Киммих","Дэвис","Кан","Боатенг","Нойер","Кейн","Роббен"],
+ liverpool:["Мане","Фирмино","Хендерсон","Робертсон","Алонсо","Каррагер","Даглиш","Ван Дейк","Алиссон","Салах","Трент","Джеррард","Оуэн"],
+ mu:["Руни","Гиггз","Видич","ван Нистелрой","Солскьяер","Кин","Бекхэм","Кантона","Фердинанд","Скоулз"]
+})){
+ for(const name of names)CARD_CLUB[name]=club;
+}
+function clubOf(c){return c.c===1?"spartak":CARD_CLUB[c.n]||null}
 const rar=o=>o>=90?"icon":o>=85?"epic":o>=80?"gold":o>=70?"silver":"bronze";
 const byName=n=>DB.find(c=>c.n===n).id;
 const PACKS={
- bronze:{name:"Бронзовый пак",e:"📦",price:200,n:3,w:[72,26,2,0,0],son:0,d:"3 карты. Чаще бронза и серебро."},
- gold:{name:"Золотой пак",e:"🎁",price:500,n:4,w:[20,45,30.6,4,0.4],son:.008,d:"4 карты. Много золота, редкий Эпик."},
- mega:{name:"Мега-пак",e:"💎",price:1000,n:5,w:[0,30,56.7,12.5,0.8],son:.02,d:"5 карт. Шанс на Эпик и очень редкого Кумира!"}
+ bronze:{name:"Бронзовый пак",e:"📦",price:250,n:3,w:[78,21,1,0,0],son:0,d:"3 карты. Чаще бронза и серебро."},
+ gold:{name:"Золотой пак",e:"🎁",price:700,n:4,w:[38,45,15.5,1.4,0.1],son:0,d:"4 карты. Шанс на золото, Эпика или Кумира."},
+ mega:{name:"Мега-пак",e:"💎",price:1600,n:5,w:[0,52,41.7,6.0,0.3],son:0.001,d:"5 карт. Шанс на Эпик и очень редкого Кумира!"}
 };
+const CUP_FEE=300, CUP_PRIZE=1000, DRAFT_FEE=250;
+const CUP_ROUNDS=[{n:'1/4 финала',r:64},{n:'Полуфинал',r:76},{n:'Финал',r:89}];
+const QUIZ_DAILY_CAP=120;
+const QUIZ_SHOP=[
+ {id:"booster",name:"Случайный бустер",cost:20,limit:2,kind:"booster"},
+ {id:"bronze_pack",name:"Бронзовый пак",cost:35,limit:2,kind:"pack",pack:"bronze"},
+ {id:"pick_any",name:"Пик 1 из 3 (75+)",cost:50,limit:1,kind:"pick",minOvr:75},
+ {id:"gold_pack",name:"Золотой пак",cost:80,limit:1,kind:"pack",pack:"gold"},
+ {id:"pick_82",name:"Пик 1 из 3 (82+)",cost:95,limit:1,kind:"pick",minOvr:82}
+];
+const DRAFT_PRIZE_COINS=300, DRAFT_PRIZE_TOKENS=2;
+const GAUNTLET_MIN_CARDS_2=14, GAUNTLET_MIN_CARDS_3=21;
+const GAUNTLET_RIVALS=[
+ {n:"Бронзовый Щит",e:"🛡️",r:66},
+ {n:"Серебряный Вихрь",e:"⚡",r:76},
+ {n:"Золотой Пресс",e:"👑",r:85}
+];
+const GAUNTLET_PRIZE_2={coins:300,pack:"bronze",boosters:1};
+const GAUNTLET_PRIZE_3={coins:600,pack:"gold",boosters:1,tokens:2};
+const XP_PER_LEVEL=100, CHALLENGE_PRIZE=350, STREAK_PRIZE=500;
+const CHALLENGES=[
+ {id:"yard",name:"Двор и школа",rule:"Только бронзовые и серебряные карты.",rating:67},
+ {id:"club",name:"Клубный дух",rule:"Минимум 4 игрока «Спартака».",rating:75},
+ {id:"noIcons",name:"Без легенд",rule:"Без Кумиров и секретной карты.",rating:83}
+];
 const TACTICS={
- attack: {name:"⚔️ Атака",  mod:+2,  reward:1.3,  desc:"Больше голов, но и риск пропустить"},
- balance:{name:"⚖️ Баланс", mod:0,   reward:1.0,  desc:"Надёжно и предсказуемо"},
- defense:{name:"🛡️ Оборона",mod:-4,  reward:0.85, desc:"Меньше голов, но сложнее победить"}
+ attack: {name:"⚔️ Атака", mod:0, reward:1.25, atk:0.06, opp:0.08, desc:"Больше голов и монет, но выше риск пропустить"},
+ balance:{name:"⚖️ Баланс", mod:0, reward:1, atk:0, opp:0, desc:"Надёжно и предсказуемо"},
+ defense:{name:"🛡️ Оборона", mod:0, reward:0.9, atk:-0.05, opp:-0.12, desc:"Сложнее пропустить, но меньше голов и монет"}
 };
 // ===== 8 ДИВИЗИОНОВ: req = ОЧКИ (победа 3, ничья 1, поражение 0) =====
 const DIVISIONS=[
@@ -75,25 +129,26 @@ const DIVISIONS=[
  {name:"Изумруд",    em:"💚", req:30, bonus:1800, oppMin:84, oppMax:88},
  {name:"Эпик",       em:"💜", req:36, bonus:2500, oppMin:88, oppMax:92},
  {name:"Легенда",    em:"👑", req:45, bonus:4000, oppMin:92, oppMax:96},
- {name:"Бессмертный",em:"🔥", req:999,bonus:0,    oppMin:96, oppMax:99}
+ {name:"Бессмертный",em:"🔥", req:999,bonus:0,    oppMin:94, oppMax:102}
 ];
 const SKILLS={
- sniper:  {n:"Снайпер",      e:"🎯", d:"+8% шанс гола в атаке"},
- poacher: {n:"Хищник",       e:"🦅", d:"+5% шанс гола"},
- power:   {n:"Мощь",         e:"💪", d:"+3 к рейтингу команды"},
- maestro: {n:"Маэстро",      e:"🎼", d:"+5% шанс гола команде"},
- wall:    {n:"Стена",        e:"🧱", d:"-10% шанс пропустить"},
- engine:  {n:"Мотор",        e:"⚙️", d:"+4% шанс гола"},
- rock:    {n:"Скала",        e:"🪨", d:"-8% шанс пропустить"},
- tackle:  {n:"Отбор",        e:"🦶", d:"-6% шанс пропустить"},
- safe:    {n:"Надёжные руки",e:"🧤", d:"-15% шанс пропустить"},
- reflex:  {n:"Рефлекс",      e:"⚡", d:"-10% шанс пропустить"},
- captain: {n:"Капитан",      e:"🎖️", d:"+2 к рейтингу команды"},
- lucky:   {n:"Везунчик",     e:"🍀", d:"+50 💰 к награде за матч"},
- clutch:  {n:"Клатч",        e:"🔥", d:"+6% шанс гола"}
+ sniper:  {n:"Снайпер",      icon:"target",  type:"atk", value:8},
+ poacher: {n:"Хищник",       icon:"poacher", type:"atk", value:5},
+ power:   {n:"Мощь",         icon:"power",   type:"rating", value:3},
+ maestro: {n:"Маэстро",      icon:"maestro", type:"atk", value:5},
+ wall:    {n:"Стена",        icon:"wall",    type:"def", value:10},
+ engine:  {n:"Мотор",        icon:"engine",  type:"atk", value:4},
+ rock:    {n:"Скала",        icon:"rock",    type:"def", value:8},
+ tackle:  {n:"Отбор",        icon:"match",   type:"def", value:6},
+ safe:    {n:"Надёжные руки",icon:"safe",    type:"def", value:15},
+ reflex:  {n:"Рефлекс",      icon:"bolt",    type:"def", value:10},
+ captain: {n:"Капитан",      icon:"ach",     type:"rating", value:2},
+ lucky:   {n:"Везунчик",     icon:"clover",  type:"luck", value:50},
+ clutch:  {n:"Клатч",        icon:"flame",   type:"atk", value:6}
 };
 const BASE_SKILL={ВРТ:"safe",ЗАЩ:"rock",ПЗ:"maestro",НАП:"sniper"};
 const UNIQUE_SKILL={
+ "Дасаев":"reflex","Черенков":"maestro","Тихонов":"sniper","Онопко":"rock",
  "Месси":"maestro","Роналду":"clutch","Пеле":"poacher","Яшин":"reflex","Марадона":"maestro",
  "Холанд":"power","Мбаппе":"sniper","Де Брюйне":"maestro","Ван Дейк":"wall","Алиссон":"safe",
  "Нойер":"reflex","Салах":"poacher","Беллингем":"engine","Модрич":"maestro","Хакими":"tackle",
@@ -130,36 +185,36 @@ const UPCOST={bronze:80,silver:150,gold:300,epic:600,icon:1200};
 function upCost(c){
  const base=UPCOST[rar(c.o)];
  const lv=lvlOf(c.id);
- const mult=[0,1,2.2,4.5,9][lv]||1;
+ const mult=[0,1,1.8,3,5][lv]||1;
  return Math.round(base*mult);
 }
 const BOOSTERS={
- strike:    {n:"Удар",      e:"⚡", d:"+2 к рейтингу команды"},
- shield:    {n:"Защита",    e:"🛡️", d:"-15% шанс пропустить"},
- luck:      {n:"Удача",     e:"🍀", d:"+100💰 к награде"},
- speed:     {n:"Скорость",  e:"💨", d:"+1 к рейтингу команды"},
- pass:      {n:"Пас",       e:"🎯", d:"+1 к рейтингу команды"},
- motivation:{n:"Мотивация", e:"🔥", d:"+5 к рейтингу команды"}
+ strike:    {n:"Удар",      icon:"bolt",   d:"+2 к рейтингу команды"},
+ shield:    {n:"Защита",    icon:"shield", d:"-15% шанс пропустить"},
+ luck:      {n:"Удача",     icon:"clover", d:"+100 монет к награде"},
+ speed:     {n:"Скорость",  icon:"speed",  d:"+1 к рейтингу команды"},
+ pass:      {n:"Пас",       icon:"target", d:"+1 к рейтингу команды"},
+ motivation:{n:"Мотивация", icon:"flame",  d:"+5 к рейтингу команды"}
 };
 const BOOSTER_DROP=.15;
 const ACHS=[
- ["first_goal","⚽","Первый гол","Забей первый гол в матче",1,100,s=>s.stats.goals>=1],
- ["goal_10","🥅","Бомбардир","Забей 10 голов",10,300,s=>s.stats.goals>=10],
- ["goal_50","🎯","Снайпер","Забей 50 голов",50,1000,s=>s.stats.goals>=50],
- ["win_3","🏆","Хет-трик побед","Выиграй 3 матча подряд",3,500,s=>s.bestStreak>=3],
- ["win_10","👑","Непобедимый","Выиграй 10 матчей",10,800,s=>s.stats.wins>=10],
- ["div_2","🥈","Серебряный","Дойди до Серебра",1,400,s=>s.div>=1],
- ["div_5","👑","Легенда","Дойди до Легенды",6,3000,s=>s.div>=6],
- ["div_8","🔥","Бессмертный","Дойди до Бессмертного",7,6000,s=>s.div>=7],
- ["pen_win","🥅","Победитель пенальти","Выиграй по пенальти",1,200,s=>s.stats.penWins>=1],
- ["collect_30","📚","Коллекционер","Собери 30 карт",30,500,s=>s.stats.collected>=30],
- ["collect_80","📚","Библиотекарь","Собери 80 карт",80,1500,s=>s.stats.collected>=80],
- ["collect_130","🏛️","Музей","Собери 130 карт",130,3000,s=>s.stats.collected>=130],
- ["up_5","⬆️","Мастер прокачки","Прокачай карту до 5 ур.",1,300,s=>Object.values(s.lvl).some(v=>v>=5)],
- ["epic_10","💜","Эпик-хантер","Собери 10 Эпиков",1,1500,s=>DB.filter(c=>!c.s&&rar(c.o)==="epic"&&s.own[c.id]).length>=10],
- ["daily_7","🔥","Постоянный","Собери 7 ежедневных отметок",7,1500,s=>s.dailyCycleCompleted],
- ["pack_10","🎁","Лудоман","Открой 10 паков",10,400,s=>s.stats.packs>=10],
- ["season_1","🗓️","Сезонный","Собери 5 карт сезона",5,600,s=>seasonCollected(s)>=5],
- ["train_3","🏋️","Тренированный","Проведи 3 успешные тренировки",3,400,s=>s.stats.trainOk>=3],
- ["train_10","💪","Спортсмен","Проведи 10 успешных тренировок",10,1200,s=>s.stats.trainOk>=10]
+ ["first_goal","match","Первый гол","Забей первый гол в матче",1,100,s=>s.stats.goals>=1],
+ ["goal_10","goal","Бомбардир","Забей 10 голов",10,300,s=>s.stats.goals>=10],
+ ["goal_50","target","Снайпер","Забей 50 голов",50,1000,s=>s.stats.goals>=50],
+ ["win_3","cup","Хет-трик побед","Выиграй 3 матча подряд",3,250,s=>s.bestStreak>=3],
+ ["win_10","crown","Непобедимый","Выиграй 10 матчей",10,400,s=>s.stats.wins>=10],
+ ["div_2","ach","Серебряный","Дойди до Серебра",1,200,s=>s.div>=1],
+ ["div_5","crown","Легенда","Дойди до Легенды",6,3000,s=>s.div>=6],
+ ["div_8","flame","Бессмертный","Дойди до Бессмертного",7,6000,s=>s.div>=7],
+ ["pen_win","safe","Победитель пенальти","Выиграй по пенальти",1,200,s=>s.stats.penWins>=1],
+ ["collect_30","coll","Коллекционер","Собери 30 карт",30,250,s=>collectedCount(s)>=30],
+ ["collect_80","coll","Библиотекарь","Собери 80 карт",80,1500,s=>collectedCount(s)>=80],
+ ["collect_130","museum","Музей","Собери 115 карт",115,3000,s=>collectedCount(s)>=115],
+ ["up_5","level","Мастер прокачки","Прокачай карту до 5 ур.",1,300,s=>Object.values(s.lvl).some(v=>v>=5)],
+ ["epic_10","gem","Эпик-хантер","Собери 10 Эпиков",10,750,s=>DB.filter(c=>!c.s&&rar(c.o)==="epic"&&s.own[c.id]).length>=10],
+ ["daily_7","calendar","Постоянный","Собери 7 ежедневных отметок",7,1500,s=>s.dailyCycleCompleted],
+ ["pack_10","gift","Охотник за паками","Открой 10 паков",10,200,s=>s.stats.packs>=10],
+ ["season_1","calendar","Сезонный","Собери 5 карт сезона",5,600,s=>seasonCollected(s)>=5],
+ ["train_3","train","Тренированный","Проведи 3 успешные тренировки",3,400,s=>s.stats.trainOk>=3],
+ ["train_10","power","Спортсмен","Проведи 10 успешных тренировок",10,1200,s=>s.stats.trainOk>=10]
 ];

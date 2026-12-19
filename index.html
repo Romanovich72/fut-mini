@@ -18,14 +18,21 @@
  <nav id="nav" aria-label="Разделы игры"></nav>
 </header>
 <main id="view"></main>
-<footer><button onclick="resetAll()">Начать игру заново</button></footer>
+<footer>
+ <button type="button" onclick="downloadBackup()">Скачать бэкап</button>
+ <button type="button" onclick="chooseBackup()">Загрузить бэкап</button>
+ <input hidden type="file" id="backupFile" accept=".json,application/json" onchange="uploadBackup(this)">
+ <button type="button" onclick="resetAll()">Начать игру заново</button>
+</footer>
 <div id="modal" class="modal" style="display:none" onclick="if(event.target===this)closeM()"><div id="mbox"></div></div>
 <script src="js/data.js"></script>
 <script src="js/state.js"></script>
 <script src="js/album.js"></script>
 <script src="js/audio.js"></script>
-<script src="js/ui.js"></script>
 <script src="js/draft.js"></script>
+<script src="js/quiz.js"></script>
+<script src="js/gauntlet.js"></script>
+<script src="js/ui.js"></script>
 <script src="js/match2d.js"></script>
 </body>
 </html>

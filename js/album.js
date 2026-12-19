@@ -32,6 +32,13 @@ const Album=(()=>{
  // A single, local SVG sprite. All controls reference the same 24-unit artwork.
  const speaker="M3 9h4l5-4v14l-5-4H3Z";
  const glyphs={
+  chip:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0Z M18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0Z M12 2v4 M12 18v4 M2 12h4 M18 12h4 M5 5l3 3 M16 16l3 3 M5 19l3-3 M16 8l3-3",
+  goal:"M3 19V5h18v14 M3 12h18 M9 5v14 M15 5v14 M3 19h18",
+  crown:"M3 6l5 5 4-8 4 8 5-5-2 11H5Z M6 21h12",
+  museum:"M2 9l10-6 10 6H2Z M5 12v6 M12 12v6 M19 12v6 M3 21h18",
+  calendar:"M4 5h16v16H4Z M8 3v4 M16 3v4 M4 10h16 M9 15l2 2 4-4",
+  gem:"M3 9l4-5h10l4 5-9 12Z M3 9h18 M9 9l3 12 3-12-3-5Z",
+  level:"M3 20h18 M5 14l7-7 7 7 M5 9l7-7 7 7",
   shop:"M4 8h16l1 11q0 2-2 2H5q-2 0-2-2Z M8 10V7a4 4 0 0 1 8 0v3 M9 15h6",
   squad:"M8 3l4 4 4-4 3 1 3 6-4 2-1-2v11H7V10l-1 2-4-2 3-6Z M7 17h10",
   match:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0Z M12 7l5 3.6-2 5.4H9l-2-5.4Z M12 2v5 M7 10.6 2.5 9 M17 10.6 21.5 9 M9 16l-3 4 M15 16l3 4",
@@ -47,6 +54,18 @@ const Album=(()=>{
   lock:"M5 10h14v11H5Z M8 10V7a4 4 0 1 1 8 0v3 M12 14v3",
   plus:"M12 4v16 M4 12h16",
   target:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Z M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z M12 11.9v.2",
+  poacher:"M3 5l9 5 9-5-3 8-4 2-2 5-2-5-4-2Z M8 10l2 1 M16 10l-2 1",
+  power:"M9 10V6l3-3 3 2-2 3v4c4-3 8-1 8 3 0 4-5 6-10 5l-7-2v-5l5-3Z",
+  maestro:"M9 17V6l11-3v11 M9 9l11-3 M9 17a3 2 0 1 1-6 0 3 2 0 1 1 6 0Z M20 14a3 2 0 1 1-6 0 3 2 0 1 1 6 0Z",
+  wall:"M3 5h18v14H3Z M3 12h18 M9 5v7 M15 12v7",
+  engine:"M9 3h7v3l3 2h2v8h-3l-2 3H8l-3-4H3V9h4l2-3Z M12 10l-2 3h4l-2 3",
+  rock:"M3 15l4-8 7-3 6 6 1 7-5 3H7Z M7 7l4 4 6 1 3-2 M11 11l-2 5 7 4",
+  safe:"M8 13V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-7 7h-1c-3 0-5-2-6-4l-2-4c-1-2 1-3 2-2Z",
+  bolt:"M14 2 4 14h7l-1 8 10-12h-7Z",
+  clover:"M12 12C3 10 5 3 9 4c2 0 3 2 3 4 0-2 1-4 3-4 4-1 6 6-3 8 9-1 10 6 6 7-3 1-5-3-6-7-1 4-3 8-6 7-4-1-3-8 6-7Z M12 15v6",
+  flame:"M12 2c1 5 8 8 8 13a8 7 0 0 1-16 0c0-3 2-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10Z M12 14c-2 2-3 3-3 4a3 3 0 0 0 6 0c0-1-1-2-3-4Z",
+  shield:"M12 3 4 6v5c0 5 3 8 8 10 5-2 8-5 8-10V6Z M8 12l3 3 5-6",
+  speed:"M7 6h11 M3 12h18 M7 18h11",
   chevron:"M9 5l7 7-7 7",
   next:"M4 12h16 M13 5l7 7-7 7"
  };
@@ -61,8 +80,14 @@ const Album=(()=>{
   const ref=turn?"next":name;
   return `<svg class="glyph glyph-${name}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#club-${ref}"${turn?` transform="rotate(${turn} 12 12)"`:""}/></svg>`;
  }
- // Four club kits and the gold-trimmed Icon edition share a cut and a crest.
+ // Shared cut, with club colours and distinct trim.
  const kits={
+  spartak:["#9a0019","#ff4043",paper,paper],
+  barca:["#081960","#2448ae","#a50044","#ffca53"],
+  real:["#c1bfd0","#fff","#d0a444","#443184"],
+  bayern:["#a0001e","#fa1736","#ff6476",paper],
+  liverpool:["#760019","#dc1234","#9d0c28","#74e0bd"],
+  mu:["#970700","#ff3926",ink,paper],
   jersey:["#14151a","#38383e",red,paper],
   home:["#9b121f","#fc3839",ink,paper],
   away:["#b5b3ab","#fffdf7",red,ink],
@@ -74,7 +99,12 @@ const Album=(()=>{
   const body="M24 7L40 2Q50 12 60 2L76 7L97 31L83 47L74 39L77 90Q50 99 23 90L26 39L17 47L3 31Z";
   fill(x,body,gradient(x,2,12,100,70,[shadow,light,shadow,light,shadow]));
   x.save();x.clip(new Path2D(body));
-  if(kit==="keeper"){
+  if(kit==="spartak" || kit==="mu"){
+   fill(x,kit==="spartak"?"M24 37H76V52H24Z":"M0 0H25V50H0Z M75 0H100V50H75Z",trim);
+  }else if(kit==="real" || kit==="liverpool"){
+   stroke(x,"M23 18L32 90 M77 18L68 90",trim,3);
+   stroke(x,"M23 86H77",cuff,2);
+  }else if(kit==="keeper"){
    fill(x,"M0 0H25V50H0Z M75 0H100V50H75Z",trim);
    for(let i=0;i<4;i++)stroke(x,`M22 ${35+i*10}l28 12 28-12`,"#67270866",3);
   }else if(kit==="home"){

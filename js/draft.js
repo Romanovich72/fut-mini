@@ -13,12 +13,8 @@ function draftLineup(base,picks){
  picks.forEach((id,i)=>{if(id!==null)lineup[DRAFT_SLOTS[i]]=id});
  return lineup;
 }
-function validDraftBase(base,own){
- return Array.isArray(base) && base.length===POS.length && new Set(base).size===POS.length &&
-  base.every((id,i)=>Number.isInteger(id) && own[id] && DB[id]?.p===POS[i]);
-}
 function readDraft(d,own){
- if(!d || !validDraftBase(d.base,own) || !Array.isArray(d.offers) || !Array.isArray(d.picks) ||
+ if(!d || !validLineup(d.base,own) || !Array.isArray(d.offers) || !Array.isArray(d.picks) ||
     d.offers.length!==DRAFT_SLOTS.length || d.picks.length!==DRAFT_SLOTS.length)return null;
  // Offers belong to the season in which this draft started. Never roll them again on load.
  let pending=false;
@@ -42,43 +38,48 @@ function draftOffers(base){
  const star=stars.length?pick1(stars):null;
  return DRAFT_SLOTS.map(slot=>{
   const candidates=pool.filter(c=>c.p===POS[slot]);
-  const upgrades=candidates.filter(c=>lineupOvr(c)>lineupOvr(DB[base[slot]]));
+  const current=lineupOvr(DB[base[slot]]);
+  const upgrades=candidates.filter(c=>lineupOvr(c)>current);
+  const competitive=candidates.filter(c=>lineupOvr(c)>=current-6);
   const options=[];
   const first=star?.p===POS[slot]?star:upgrades.length?pick1(upgrades):null;
   if(first)options.push(first);
   while(options.length<Math.min(3,candidates.length)){
-   options.push(pick1(candidates.filter(c=>!options.includes(c))));
+   const preferred=competitive.filter(c=>!options.includes(c));
+   options.push(pick1(preferred.length?preferred:candidates.filter(c=>!options.includes(c))));
   }
   return options.sort((a,b)=>lineupOvr(b)-lineupOvr(a)).map(c=>c.id);
  });
 }
-function saveDraft(draft){
- const next={...S,draft};
+function saveDraft(draft,fee=0){
+ const next={...S,draft,coins:S.coins-fee};
  if(!save(next))return;
  S=next;
+ if(fee)setCoins(true);
  cup("draft");
 }
 function startDraft(){
- if(busy || S.draft)return;
- if(!validDraftBase(S.lineup,S.own)){toast("Сначала заполни все 7 позиций в составе");return}
+ if(busy || trainingOpen || S.draft)return;
+ if(!validLineup(S.lineup,S.own)){toast("Сначала заполни все 7 позиций в составе");return}
+ if(!canPayEntry(DRAFT_FEE))return;
  const base=S.lineup.slice();
  saveDraft({base,lineup:base.slice(),offers:draftOffers(base),picks:[null,null,null],
-  stage:0,opponent:DRAFT_RIVALS[0],prize:false});
+  stage:0,opponent:DRAFT_RIVALS[0],prize:false},DRAFT_FEE);
 }
 function chooseDraftCard(i,id){
  const d=S.draft;
- if(busy || !d || d.prize || i<0 || i!==draftPickIndex(d) || !d.offers[i].includes(id))return;
+ if(busy || trainingOpen || !d || d.prize || i<0 || i!==draftPickIndex(d) || !d.offers[i].includes(id))return;
  const picks=d.picks.slice();
  picks[i]=id;
  saveDraft({...d,picks,lineup:draftLineup(d.base,picks)});
 }
 function exitDraft(){
- if(busy || !S.draft || S.draft.prize)return;
+ if(busy || trainingOpen || !S.draft || S.draft.prize)return;
  if(confirm("Выйти из драфта? Выбор карт и пройденные раунды будут потеряны. Заработанные монеты останутся."))saveDraft(null);
 }
 function continueDraft(){
  const d=S.draft;
- if(busy || !d || d.prize || draftPickIndex(d)!==-1)return;
+ if(busy || trainingOpen || !d || d.prize || draftPickIndex(d)!==-1)return;
  stopMatch2d();
  match(d);
 }
@@ -97,11 +98,11 @@ function draftPackButton(){
 let claimingDraftPack=false;
 async function claimDraftPack(){
  const draft=S.draft;
- if(busy || claimingDraftPack || !draft?.prize)return;
+ if(busy || trainingOpen || claimingDraftPack || !draft?.prize)return;
  claimingDraftPack=true;
  const claim=()=>{
-  if(S.draft!==draft || !draft.prize || busy)return;
-  const next=packState({draft:null,achDone:{...S.achDone}});
+  if(S.draft!==draft || !draft.prize || busy || trainingOpen)return;
+  const next=packState({draft:null});
   const reward=grantPack("gold",next);
   const earned=earnAchievements(next);
   if(!save(next)){
@@ -110,14 +111,14 @@ async function claimDraftPack(){
    return;
   }
   S=next;
-  go("shop");
+  go("shop",true);
   revealGrantedPack(reward,earned);
  };
  try{
   if(navigator.locks)await navigator.locks.request(KEY+"-draft-pack",claim);
   else claim();
  }catch(error){
-  if(S.draft!==draft)throw error;
+  if(S.draft!==draft){console.warn("Пак драфта сохранён, ошибка показа",error);return}
   const message="Не удалось забрать пак. Обнови страницу и попробуй снова.";
   const warning=$("#draftPackError");
   if(warning)warning.textContent=message;
@@ -161,18 +162,22 @@ function draftChoice(d,i){
    </button>`;
   }).join("")}</div>`;
 }
+function draftPrizeText(){
+ const tokens=S.iconPath.claimed?"":` и ${tokenCount(DRAFT_PRIZE_TOKENS)} «Пути к Кумиру»`;
+ return `За победу в финале драфта — золотой пак, ${DRAFT_PRIZE_COINS} монет${tokens}.`;
+}
 function draftPage(){
  const d=S.draft;
  if(!d){
-  const ready=validDraftBase(S.lineup,S.own);
+  const ready=validLineup(S.lineup,S.own);
   return `<section class="draft-panel">
    <h2>Драфт на три матча</h2>
    <p>Замени защитника, полузащитника и нападающего. Остальные четверо останутся из твоего состава.</p>
    ${draftSteps(null)}
-   <h3>Золотой пак за победу в финале</h3>
-   <p>Арендованные карты действуют только в драфте. Бустеры отключены и не расходуются.</p>
-   <p>Поражение или пропуск завершает драфт без пака. Монеты за матч и контракт сохраняются.</p>
-   ${ready?'<button class="btn green" onclick="startDraft()">Начать драфт</button>':
+   <h3>${draftPrizeText()}</h3>
+   <p>XP получают только свои карты. Аренда действует до конца драфта. Бустеры не расходуются.</p>
+   <p>Поражение или пропуск завершает драфт без приза за финал. Монеты за матч и контракт сохраняются.</p>
+   ${ready?`<button class="btn green" onclick="startDraft()">Начать драфт · ${price(DRAFT_FEE)}</button>`:
     '<p>Заполни все 7 позиций для старта.</p><button class="btn" onclick="go(\'squad\')">К составу</button>'}
   </section>`;
  }
@@ -185,7 +190,7 @@ function draftPage(){
    '<p>Три победы! Забери приз, чтобы начать новый драфт.</p>'+draftPackButton():
    `<h3>Соперник · ${d.opponent.n}</h3>
     <button class="btn green" onclick="continueDraft()">Продолжить драфт</button>
-    <p>Бустеры не расходуются. Пропуск завершит драфт без пака.</p>`}
+    <p>${draftPrizeText()} XP получают только свои карты. Пропуск завершит драфт без XP и приза за финал.</p>`}
   ${kept.length?`<p>Без замены в этом драфте — ${kept.join(", ")}.</p>`:""}
   ${draftRoster(d)}
   ${d.prize?"":'<button class="draft-exit" onclick="exitDraft()">Выйти из драфта</button>'}
