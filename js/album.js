@@ -307,5 +307,72 @@ const Album=(()=>{
   }
   canvas.getContext("2d").drawImage(cache.get(k),0,0);
  }
- return {icon,drawPack};
+ // Home covers use the same print palette and player art as the packs.
+ function coins(x){
+  const rim=gradient(x,-55,0,55,0,["#924014","#fcb02b","#fff2a1","#d17a14","#ffdc51","#853815","#ffbd20"]);
+  const gold=gradient(x,-38,-47,43,42,["#ffef9a","#ffbd24","#ffe26a","#ee8714"]);
+  function coin(a,b,scale,tilt,angle){
+   x.save();x.translate(a,b);x.rotate(angle);x.scale(scale,scale);
+   const face=(dy,r,c)=>{
+    x.beginPath();x.ellipse(0,dy,r,r*tilt,0,0,2*Math.PI);x.fillStyle=c;x.fill();
+   };
+   face(12,56,"#773414");
+   face(10,55,rim);
+   x.fillStyle=rim;x.fillRect(-55,0,110,10);
+   for(let i=0;i<32;i++){
+    const t=i*Math.PI/32,px=54*Math.cos(t),py=54*tilt*Math.sin(t);
+    x.fillStyle="#a6481677";x.fillRect(px,py+1,1.3,9);
+   }
+   face(1,55,"#ae5415");face(0,55,"#fff5b4");face(0,52,gold);
+   face(0,45,"#bc5a11");face(2,44,"#ffe98c");face(0,42,gold);
+   x.scale(1,tilt);
+   fill(x,"M-24 0L0-33L24 0L0 33Z","#fff3a7");
+   fill(x,"M-24-3L0-36L24-3L0 30Z","#9f4811");
+   fill(x,"M-17-3L0-27L0 20Z","#fff1a1");
+   fill(x,"M17-3L0-27L0 20Z","#f09114");
+   x.restore();
+  }
+  for(let i=0;i<8;i++)coin(221,179-i*13,1.08,.38,0);
+  for(let i=0;i<4;i++)coin(121,195-i*12,1,.38,0);
+  coin(258,185,.82,.39,.09);
+  coin(178,157,1.28,.93,.32);
+  coin(88,80,.72,.69,-.64);
+  for(const [a,b,r] of [[85,48,13],[280,95,16],[134,132,9],[51,170,7],[274,39,7],[210,212,7],[145,57,6]]){
+   x.save();x.translate(a,b);x.scale(r,r);
+   fill(x,"M0-1Q.1-.12.8 0Q.1.12 0 1Q-.1.12-.8 0Q-.1-.12 0-1","#fffbdc");
+   x.restore();
+  }
+ }
+ function cover(x,art){
+  if(art==="coins")return coins(x);
+  if(art==="cards"){
+   for(const [a,b,angle,kit] of [[105,140,-.29,"away"],[255,140,.29,"jersey"],[180,127,0,"home"]]){
+    x.save();x.translate(a,b);x.rotate(angle);
+    const frame="M-65-84L0-94L65-84V45L55 65L0 94L-55 65L-65 45Z";
+    fill(x,frame,gradient(x,-60,-70,70,72,foil.gold));
+    x.scale(.94,.95);fill(x,frame,gradient(x,0,-94,0,96,["#4a3733","#1e1f26","#131417"]));
+    stroke(x,"M-62-35L60-69M-63-25L62-59M-55 48L64 11","#ffffff1c",7);
+    x.translate(-56,-60);x.scale(1.12,1.12);jersey(x,kit);
+    x.restore();
+   }
+   return;
+  }
+  if(art==="shirts"){
+   for(const [a,b,s,kit] of [[9,56,1.65,"away"],[180,56,1.65,"jersey"],[82,48,2,"home"]]){
+    x.save();x.translate(a,b);x.scale(s,s);jersey(x,kit);x.restore();
+   }
+   return;
+  }
+  if(art==="captain"){
+   x.translate(29,-83);x.scale(1.25,1.25);captain(x);
+  }else{
+   x.translate(52,-87);x.scale(1.1,1.1);striker(x,paper,"#e93435");
+  }
+ }
+ function drawCover(canvas){
+  const art=canvas.dataset.cover;
+  if(!cache.has(art))cache.set(art,paint(360,260,2,x=>cover(x,art)));
+  canvas.getContext("2d").drawImage(cache.get(art),0,0);
+ }
+ return {icon,drawPack,drawCover};
 })();

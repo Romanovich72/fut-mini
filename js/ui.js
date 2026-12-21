@@ -120,11 +120,12 @@ function confetti(n){
 function card(c,{base=false,metric=null,hidden=false}={}){
  const clubId=clubOf(c),club=CLUBS[clubId];
  const {ovr,stats}=base?{ovr:c.o,stats:c.st}:effectiveCard(c);
+ const frame=!hidden && !base && S.cosmetics.cardFrames[c.id];
  const branch=!base && S.evolution.completed[c.id];
  const edition=c.s?"son":rar(c.o);
  const level=base?1:lvlOf(c.id),training=base?0:trainBonusOf(c);
  const stars="★".repeat(level-1)+(training?" +"+training:"");
- return `<div class="card ${hidden?"mystery":edition}${base?" base":""}">
+ return `<div class="card ${hidden?"mystery":edition}${base?" base":""}${frame?" frame-"+frame:""}">
   <div class="card-face">
    ${hidden?"":`<div class="card-edition">${c.s?"Секрет":RN[edition]}</div>`}
    ${branch?`<span class="evo-mark ${branch}" title="${escapeHtml(evolutionBranch(c,branch).name)}">${Album.icon(evolutionBranch(c,branch).icon)}${branch==="attack"?"А":"Б"}</span>`:""}
@@ -154,9 +155,11 @@ function go(t,discardPack=false){
   pulled=null;
   lastPackKey=null;
  }
+ if(t!=="cup")fatalRun=null;
  tab=t;
  nav();
- ({shop,squad,match,cup,train,coll,ach})[t]();
+ ({home,shop,squad,match,cup,train,coll,ach})[t]();
+ if(t==="home")window.scrollTo(0,0);
 }
 function trainUsedToday(){
  return S.trainToday===new Date().toDateString()?(S.trainUsed||0):0;
@@ -165,13 +168,15 @@ function todayActions(){
  const day=new Date().toDateString();
  const challenges=CHALLENGES.filter(c=>S.challengesDone[c.id]===day).length;
  const attempts=trainUsedToday();
- const prize=S.cup.freePacks>0?"classic":S.draft?.prize?"draft":S.gauntlet?.prize?"gauntlet":null;
+ const prize=tournamentPrizes()[0]?.mode||null;
  return {challenges,attempts,prize,shop:canDaily(),cup:!!prize||challenges<CHALLENGES.length,
   train:attempts<3,coll:S.iconPath.claimed || S.iconPath.tokens>=iconCost(),
-  ach:canPrestige()};
+  ach:canPrestige() || CLUB_GOALS.some(([id,,,target,,value])=>!S.metaDone[id] && value(S)>=target)};
 }
 function nav(){
  const menu=$("#nav"),actions=todayActions();
+ if(tab==="home")$("#homeLink").setAttribute("aria-current","page");
+ else $("#homeLink").removeAttribute("aria-current");
  if(!menu.children.length)menu.innerHTML=TABS.map(([k,n,short])=>`
   <button type="button" onclick="go('${k}')">
    <span class="nav-icon">${Album.icon(k)}</span><span class="full-label">${n}</span><span class="short-label">${short||n}</span>
@@ -193,6 +198,7 @@ function refreshDailyActions(){
   refreshDailyActions();
   if(!S)return;
   nav();
+  if(tab==="home")home();
   if($("#store:not([hidden])"))shop();
   if(tab==="train" && !trainingOpen && $("#modal").style.display!=="flex")train(trainingMode);
  },midnight-now+50);
@@ -201,9 +207,12 @@ document.addEventListener("DOMContentLoaded",refreshDailyActions,{once:true});
 function clearMatchTimers(){matchTimers.forEach(t=>clearTimeout(t));matchTimers=[]}
 function currentSeason(){return Math.floor(new Date().getMonth()/4)+1}
 function seasonName(season=currentSeason()){return {1:"Легенды 2000-х",2:"Женский футбол",3:"Мемные и дворовые"}[season]||"Базовый"}
+function seasonCards(){
+ return DB.filter(c=>c.season===currentSeason()&&!c.s);
+}
 function seasonBar(){
  const cs=currentSeason();
- const total=DB.filter(c=>c.season===cs&&!c.s);
+ const total=seasonCards();
  const got=total.filter(c=>S.own[c.id]).length;
  return `<div class="seasonbar"><span>Сезон ${String(cs).padStart(2,"0")}</span> ${seasonName()}
   <b aria-label="Собрано ${got} из ${total.length} карт сезона">${Album.icon("coll")}${got} / ${total.length}</b></div>`;
@@ -231,24 +240,30 @@ function checkAch(earned){
 }
 function canDaily(){return S.daily!==new Date().toDateString()}
 const DAILY_REWARDS=[200,300,400,500,700,1000,1500];
+function dailyReward(){
+ const day=Math.min(DAILY_REWARDS.length,S.dailyDays+1);
+ return {day,reward:DAILY_REWARDS[day-1],finalDay:day===DAILY_REWARDS.length};
+}
 function claimDaily(){
  if(!canDaily()){toast("Бонус уже получен сегодня! Заходи завтра 😊");return}
- const day=Math.min(DAILY_REWARDS.length,S.dailyDays+1);
- const reward=DAILY_REWARDS[day-1], finalDay=day===DAILY_REWARDS.length;
+ const {day,reward,finalDay}=dailyReward();
  const next=packState({coins:S.coins+reward,daily:new Date().toDateString(),dailyDays:finalDay?0:day});
  if(finalDay)next.dailyCycleCompleted=true;
  const pack=finalDay?grantPack("gold",next):null;
  const earned=earnAchievements(next);
  if(!save(next))return;
  S=next;
- shop();
+ if(tab==="home"){
+  if(pack)go("shop",true);
+  else home();
+ }else shop();
  toast("День "+day+" · +"+reward+" монет"+(pack?" и золотой пак":""));
  confetti(40);
  if(pack)revealGrantedPack(pack,earned);
  else{setCoins(true);checkAch(earned)}
 }
 function dailyBar(){
- const day=Math.min(DAILY_REWARDS.length,S.dailyDays+1),available=canDaily();
+ const {day}=dailyReward(),available=canDaily();
  const marks=DAILY_REWARDS.map((reward,i)=>{
   const last=i===DAILY_REWARDS.length-1,done=i<S.dailyDays;
   return `<li class="${done?"done":i===day-1?"next":""}" title="День ${i+1} · ${reward} монет${last?" и золотой пак":""}">
@@ -320,7 +335,11 @@ function todayBar(){
 function openToday(target){
  if(target==="quiz"){go("train");train("game");return}
  if(target==="match")return go("match");
- if(target==="icons"){iconsOnly=true;go("coll");return}
+ if(target==="icons" || target==="season"){
+  iconsOnly=target==="icons"?true:"season";
+  go("coll");
+  return;
+ }
  if(["classic","draft","challenge","gauntlet"].includes(target)){
   go("cup");
   cup(target);
@@ -331,7 +350,7 @@ function openToday(target){
  node.scrollIntoView({block:"center"});
 }
 function shop(){
- $("#view").innerHTML=`<section id="store">
+ $("#view").innerHTML=`<section id="store">${clubTabs("shop",false)}
   <div class="shop-heading"><h2>Магазин паков</h2>${seasonBar()}</div>
   ${todayBar()}
   <div class="packs">${Object.entries(PACKS).map(([k,p])=>packTile(k,p)).join("")}</div>
@@ -515,7 +534,7 @@ function squad(){
   ${bstEntries.length?`<ul class="team-effects">${bstEntries.map(([key,count])=>teamEffect(BOOSTERS[key],count)).join("")}</ul>`:
    '<p class="team-effects-empty">Нет бустеров. Открой паки!</p>'}
  </section>`;
- $("#view").innerHTML=`<div class="teamr"><small>${TEAM_NAME} · ОБЩИЙ РЕЙТИНГ</small><div class="${r?"big":"no-players"}">${r?Math.round(r):"нет игроков"}</div></div><section class="chemistry"><strong>Сыгранность · +${chemistry.bonus} OVR</strong>${chemistry.lines.length?chemistry.lines.map(line=>"<div>"+line+"</div>").join(""):"<div>Поставь 3 игроков одного клуба (Спартак, Барселона, Реал, Бавария, Ливерпуль, МЮ) или 3 карты сезона. Макс +8 OVR.</div>"}</section>${squadControls()}<div class="field">${POS.map((p,i)=>{const id=S.lineup[i],c=id!=null?DB[id]:null;
+ $("#view").innerHTML=`<div class="teamr"><small>${TEAM_NAME} · ОБЩИЙ РЕЙТИНГ</small><div class="${r?"big":"no-players"}">${r?Math.round(r):"нет игроков"}</div></div><section class="chemistry"><strong>Сыгранность · +${chemistry.bonus} OVR</strong>${chemistry.lines.length?chemistry.lines.map(line=>"<div>"+line+"</div>").join(""):"<div>Поставь 3 игроков одного клуба (Спартак, Барселона, Реал, Бавария, Ливерпуль, МЮ) или 3 карты сезона. Макс +8 OVR.</div>"}</section>${squadControls()}<div class="field field-${S.cosmetics.activeField}">${POS.map((p,i)=>{const id=S.lineup[i],c=id!=null?DB[id]:null;
  return `<button type="button" class="slot" aria-label="${p} · ${c?c.n+", "+(lvlOf(c.id)>=maxLvlOf(c)?"МАКС":(S.cardXp[c.id]||0)+" XP"):'Добавить игрока'}" style="left:${XY[i][0]}%;top:${XY[i][1]}%" onclick="pick(${i})">${c?card(c)+slotExperience(c):`<span class="empty">${Album.icon("plus")}${p}</span>`}</button>`}).join("")}</div><p style="text-align:center;color:var(--muted)">Нажми на позицию, чтобы выбрать игрока или прокачать его</p>${sklHtml}${bstHtml}`;
 }
 function cardExperience(c){
@@ -667,10 +686,11 @@ function tacticsHtml(){return `<div class="tactics">${Object.entries(TACTICS).ma
 let challengeRefresh=null;
 function cup(mode=S.draft?"draft":S.gauntlet?"gauntlet":"classic"){
  clearTimeout(challengeRefresh);
- const modes=[["classic","Кубок"],["draft","Драфт"],["challenge","Челлендж"],["gauntlet","Эстафета"]];
+ if(mode!=="duel")fatalRun=null;
+ const modes=[["classic","Кубок"],["draft","Драфт"],["challenge","Челлендж"],["gauntlet","Эстафета"],["duel","Дуэль"]];
  $("#view").innerHTML=`<div class="row collection-filter cup-filter" role="group" aria-label="Режим турнира">
   ${modes.map(([id,label])=>`<button class="btn" aria-pressed="${mode===id}" onclick="cup('${id}')">${label}</button>`).join("")}
- </div>`+(mode==="draft"?draftPage():mode==="challenge"?challengePage():mode==="gauntlet"?gauntletPage():classicCup());
+ </div>`+(mode==="draft"?draftPage():mode==="challenge"?challengePage():mode==="gauntlet"?gauntletPage():mode==="duel"?fatalPage():classicCup());
  if(mode==="challenge"){
   const now=new Date(),midnight=new Date(now);
   midnight.setHours(24,0,0,0);
@@ -803,6 +823,7 @@ function recordCupResult(win,session,state=S){
   state.coins+=150;
   return {tokens:0,final:false,coins:150};
  }
+ if(!session.skipped)state.metaCounters={...state.metaCounters,cupWinsNoSkip:state.metaCounters.cupWinsNoSkip+1};
  c.stage++;
  const final=c.stage===CUP_ROUNDS.length;
  if(final){
@@ -964,7 +985,9 @@ function finish(a,b,luckBonus,shootout=null){
  // luckBonus already includes both the team skill and the selected booster.
  const gain=pay+(luckBonus||0);
  const contract=session.contractDone>=session.contractTarget?COACH_CONTRACTS[session.contractKey]:null;
- const earnings=gain+(contract?.reward||0);
+ const run=draft||gauntlet;
+ const premium=hasModifier(run,"coins_boost")?Math.round(gain*.4):0;
+ const earnings=gain+premium+(contract?.reward||0);
  const prestigeBonus=Math.round(earnings*prestigePercent(S.prestige)/100);
 
  // Keep the entire match settlement private until the revision check succeeds.
@@ -982,7 +1005,7 @@ function finish(a,b,luckBonus,shootout=null){
   next.bestStreak=Math.max(next.bestStreak,next._winStreak);
  }else next._winStreak=0;
 
- const xp=awardMatchXp(next,session,win?20:isDraw?10:5);
+ const xp=awardMatchXp(next,session,(win?20:isDraw?10:5)+(hasModifier(run,"xp_boost")?10:0));
  const points=draft || gauntlet || challenge?0:win?3:isDraw?1:0;
  next.divPoints+=points;
  const D=DIVISIONS[S.div];
@@ -1018,6 +1041,8 @@ function finish(a,b,luckBonus,shootout=null){
   else if(S.div===7)immortal=recordImmortal(next,win,session.skipped);
   newOpp(next);
  }
+ const wonFinal=gauntletReward || (draft && draftCoins);
+ const ticket=wonFinal && hasModifier(run,"extra_booster")?awardBonus(next,0).booster:null;
  const mvp=matchMvp(session);
  recordClubMatch(next,session,mvp,win,isDraw,a,round?.final);
  const evolution=progressEvolution(next,session,win,b);
@@ -1036,7 +1061,7 @@ function finish(a,b,luckBonus,shootout=null){
  checkAch(earned);
  if(win)confetti(90);
  busy=false;
- session.result={evolution,log:session.log||[],mvp,
+ session.result={premium,ticket,evolution,log:session.log||[],mvp,
   fixture:session.fixture,a,b,shootout,total,gain,contract,points,xp,prestigeBonus,
   challenge:!!challenge,challengeReward,immortal,round,win,
   gauntlet:!!gauntlet,gauntletReward,gauntletTokens,gauntletPrize:!!gauntletReward,
@@ -1077,7 +1102,7 @@ function renderMatchResult(r){
   next=()=>cup("challenge");
  }else if(r.continues){
   action="К следующему раунду";
-  next=draft?continueDraft:playCupRound;
+  next=draft?()=>cup("draft"):playCupRound;
  }else if(draft){
   action="Вернуться в драфт";
   next=()=>cup("draft");
@@ -1103,6 +1128,8 @@ function renderMatchResult(r){
   <div class="payout">
    <div class="total">Всего за матч ${price(r.total,"+")}</div>
    ${line("За игру",price(r.gain,"+"))}
+   ${r.premium?line("Премиальные",price(r.premium,"+")):""}
+   ${r.ticket?line("Счастливый билет","+1 · "+r.ticket):""}
    ${r.prestigeBonus?line("Престиж",price(r.prestigeBonus,"+")):""}
    ${contract?line(contract.name,price(contract.reward,"+")):""}
    ${r.draftCoins?line("Победа в драфте",price(r.draftCoins,"+")):""}
@@ -1609,6 +1636,7 @@ function openCardProfile(id){
    ${skillsOf(c).map(key=>`<p><b>${SKILLS[key].n}</b><br>${skillDescription(key)}</p>`).join("")}
    ${lvlOf(id)<maxLvlOf(c)?`<button class="btn gold" onclick="doUp(DB[${id}])">Ур. ${lvlOf(id)+1} · ${price(upCost(c))}</button>`:""}</div>
   </div>
+  ${frameControls(id)}
   ${evolutionProfile(c)}
   <table><thead><tr><th>Статистика</th><th>Этот сезон</th><th>Всё время</th></tr></thead>
   <tbody>${PLAYER_FIELDS.map(k=>`<tr><th>${labels[k]}</th><td>${S.seasonStats[id]?.[k]||0}</td><td>${S.playerStats[id]?.[k]||0}</td></tr>`).join("")}</tbody></table>
@@ -1713,15 +1741,16 @@ function showCollection(topIcons){
  if(input.value!==collectionFilters.query)input.value=collectionFilters.query;
  tools.querySelectorAll("select").forEach(select=>select.value=collectionFilters[select.name]);
  tools.querySelector("button").hidden=!Object.values(collectionFilters).some(Boolean);
- const cards=iconsOnly?DB.filter(isTopIcon):filteredCards();
+ const seasonal=topIcons==="season";
+ const cards=seasonal?seasonCards():iconsOnly?DB.filter(isTopIcon):filteredCards();
  cards.sort((x,y)=>ovrOf(y)-ovrOf(x));
  const have=cards.filter(c=>S.own[c.id]).length;
  const pool=iconsOnly?new Set(currentPool().map(c=>c.id)):null;
- $("#collection").innerHTML=`<h2 role="status">${iconsOnly?"Собрано":`Показано ${cards.length} · собрано`} ${have} из ${cards.length}</h2>
+ $("#collection").innerHTML=`<h2 role="status">${seasonal?"Карты сезона · собрано":iconsOnly?"Собрано":`Показано ${cards.length} · собрано`} ${have} из ${cards.length}</h2>
   ${!cards.length&&!iconsOnly?`<div class="collection-empty">По этим фильтрам карт нет.
    <button class="btn" onclick="resetCollectionFilters()">Сбросить фильтры</button></div>`:""}
-  ${iconsOnly?'<p class="seasonbar">Кумиры могут выпасть в золотом паке и мега-паке</p>':cards.length?collectionSummary(cards):""}
-  ${iconsOnly?iconPathPanel():""}
+  ${seasonal?seasonBar():iconsOnly?'<p class="seasonbar">Кумиры могут выпасть в золотом паке и мега-паке</p>':cards.length?collectionSummary(cards):""}
+  ${iconsOnly===true?iconPathPanel():""}
   <div class="row">${cards.map(c=>S.own[c.id]?`<button type="button" class="card-action" data-profile="${c.id}" aria-label="Досье · ${c.n}" onclick="openCardProfile(${c.id})">${card(c)}</button>`:lockedCard(c,pool?.has(c.id))).join("")}</div>`;
 }
 function collectionSummary(all){
@@ -1742,7 +1771,7 @@ function prestigePanel(){
  return `<section class="prestige-panel">
   <div class="path-heading"><h3>Престиж · ★ ${S.prestige}</h3>
    <strong>+${prestigePercent(S.prestige)}% за матч</strong></div>
-  <p>Новый сезон начинается с 7 базовых карт и 700 монет. ${escapeHtml(prestigeIconNote())} Все эволюции сбросятся.</p>
+  <p>Новый сезон начинается с 7 базовых карт и 700 монет. За сезон получишь 25 звёзд клуба. ${escapeHtml(prestigeIconNote())} Все эволюции сбросятся.</p>
   <p>Каждый уровень даёт +10% к оплате за матч, бонусам удачи и контракту тренера. Максимум +50%.</p>
   ${ready?"":"<p>Дойди до «Бессмертного» или собери 100 карт.</p>"}
   <div class="prestige-footer">
@@ -1767,7 +1796,7 @@ function startPrestige(){
  const prestige=S.prestige+1;
  const message=[
   "Начать новый сезон? Отменить это действие нельзя.",
-  "Ты получишь 7 стартовых карт и 700 монет. "+prestigeIconNote(),
+  "Ты получишь 25 звёзд клуба, 7 стартовых карт и 700 монет. Стиль и клубные цели сохранятся. "+prestigeIconNote(),
   "Остальные карты, уровни, XP и улучшения от тренировок исчезнут. Дивизион, текущие серии, кубок, драфт и эстафета сбросятся вместе с незабранными паками.",
   "Составы, активная и завершённые эволюции сбросятся. Итоги сезона попадут в «Зал славы».",
   "Достижения, статистика, рекорды, бустеры, ежедневный прогресс и «Путь к Кумиру» сохранятся.",
@@ -1777,7 +1806,7 @@ function startPrestige(){
  const {own,lineup,lvl,cardXp,trainBonus,cup,draft,gauntlet,squads,activeSquad,seasonStats,evolution}=fresh();
  for(const id of S.iconPath.history)own[id]=1;
  const stats={...S.stats,collected:Math.max(collectedCount(S),Object.keys(own).length)};
- const next={...S,own,lineup,lvl,cardXp,trainBonus,cup,draft,gauntlet,prestige,stats,coins:700,
+ const next={...S,own,lineup,lvl,cardXp,trainBonus,cup,draft,gauntlet,prestige,stats,coins:700,clubStars:S.clubStars+25,
   squads,activeSquad,seasonStats,evolution,hallOfFame:seasonArchive(),
   div:0,divPoints:0,next:null,immortalStreak:0,_winStreak:0};
  if(!save(next))return;
@@ -1790,7 +1819,7 @@ function startPrestige(){
  go("shop",true);
  setCoins(true);
  window.scrollTo(0,0);
- toast(`Новый сезон · Престиж ★ ${prestige}`);
+ toast(`Новый сезон · Престиж ★ ${prestige} · +25 звёзд клуба`);
 }
 function ach(){
  const entries=ACHS.map(([id,icon,name,desc,target,reward,check])=>{
@@ -1812,7 +1841,7 @@ function ach(){
    <div class="rw">${done?Album.icon("check"):price(reward,"+")}</div>
   </div>`;
  }).join("");
- $("#view").innerHTML=`<div class="ach">
+ $("#view").innerHTML=`${clubTabs("ach",false)}<div class="ach">
   <div class="path-heading ach-title"><h2>Достижения</h2><strong>Выполнено ${completed} из ${entries.length}</strong></div>
   ${prestigePanel()}${items}</div>`;
 }
@@ -1847,6 +1876,7 @@ function downloadBackup(){
  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
 function clearSessionChoices(){
+ fatalRun=null;
  evolutionPick=branchPick=null;
  stopSaveDrill();
  delete window.__trainCard;
@@ -1901,7 +1931,132 @@ async function uploadBackup(input){
   importBackup(text);
  }finally{input.value=""}
 }
-function resetAll(){if(confirm("Начать заново? Все монеты, карты, составы и история клуба будут удалены.")){if(typeof stopMatch2d==="function")stopMatch2d();else clearMatchTimers();trainingOpen=false;if($("#modal").style.display==="flex")closeM();const reset={...fresh(),rev:S.rev};if(!save(reset))return;S=reset;clearSessionChoices();go("shop",true);setCoins()}}
+function resetAll(){if(confirm("Начать заново? Все монеты, карты, составы и история клуба будут удалены.")){if(typeof stopMatch2d==="function")stopMatch2d();else clearMatchTimers();trainingOpen=false;if($("#modal").style.display==="flex")closeM();const reset={...fresh(),rev:S.rev};if(!save(reset))return;S=reset;clearSessionChoices();go("home",true);setCoins()}}
 
 // Boot the menu independently of the optional match engine. All classic scripts are loaded in document order.
-document.addEventListener("DOMContentLoaded",function(){try{S=load();setCoins();tab=S.draft?"cup":"shop";nav();if(S.draft)cup("draft");else shop();renderSound();if(window.__badSave)toast("⚠️ Сохранение повреждено; исходная копия сохранена отдельно")}catch(error){console.error("FUT Mini startup failed",error);const view=document.querySelector("#view");if(view)view.textContent="Не удалось запустить игру. Обновите страницу или проверьте файлы JavaScript."}},{once:true});
+document.addEventListener("DOMContentLoaded",function(){
+ try{
+  S=load();
+  tab="home";
+  setCoins();
+  nav();
+  home();
+  renderSound();
+  if(window.__badSave)toast("⚠️ Сохранение повреждено; исходная копия сохранена отдельно");
+ }catch(error){
+  console.error("FUT Mini startup failed",error);
+  const view=document.querySelector("#view");
+  if(view)view.textContent="Не удалось запустить игру. Обновите страницу или проверьте файлы JavaScript.";
+ }
+},{once:true});
+
+function clubTabs(section,second){
+ const store=section==="shop";
+ return `<div class="club-tabs">
+  <button aria-pressed="${!second}" onclick="${section}()">${store?"Паки":"Достижения"}</button>
+  <button aria-pressed="${second}" onclick="${store?"styleShop":"clubGoals"}()">${store?"Клуб":"Клубные цели"}</button>
+ </div>`;
+}
+function clubHeading(title){
+ return `<div class="club-heading"><h2>${title}</h2><strong title="Звёзды клуба">★ ${S.clubStars}</strong></div>`;
+}
+function commitClub(changes){
+ const next={...S,...changes};
+ if(!Number.isSafeInteger(next.clubStars) || next.clubStars<0 || !save(next))return false;
+ S=next;
+ setCoins();
+ nav();
+ return true;
+}
+function claimGoal(key){
+ const goal=CLUB_GOALS.find(([id])=>id===key);
+ if(!goal || S.metaDone[key] || goal[5](S)<goal[3])return;
+ if(!commitClub({metaDone:{...S.metaDone,[key]:true},clubStars:S.clubStars+goal[4]}))return;
+ clubGoals();
+ sfx("levelUp");
+ toast(goal[1]+" · +"+goal[4]+" ★");
+}
+function clubGoals(){
+ const rows=CLUB_GOALS.map(([id,name,desc,target,reward,value])=>{
+  const done=S.metaDone[id],count=done?target:Math.min(target,value(S)),ready=count===target;
+  return `<article class="goal">
+   <div><b>${name}</b><p>${desc}</p></div><strong>+${reward} ★</strong>
+   <div class="goal-meter"><progress aria-label="${name}" max="${target}" value="${count}"></progress>${count}/${target}</div>
+   <button class="btn sm ${ready&&!done?"gold":""}" onclick="claimGoal('${id}')" ${done||!ready?"disabled":""}>${done?"Получено":"Забрать"}</button>
+  </article>`;
+ }).join("");
+ $("#view").innerHTML=clubTabs("ach",true)+`<section class="club-page">
+  ${clubHeading("Клубные цели")}
+  <p>Получай звёзды за достижения клуба. В магазине их можно потратить на поля и рамки.</p>
+  <div class="club-grid">${rows}</div></section>`;
+}
+function exchangeCoins(){
+ if(S.coins<5000)return;
+ if(commitClub({coins:S.coins-5000,clubStars:S.clubStars+5}))styleShop();
+}
+function buyStyle(key,id){
+ const item=STYLE_ITEMS.find(i=>i.id===key),c=S.cosmetics;
+ if(!item || c.owned.includes(key) || S.clubStars<item.cost)return;
+ if(!commitClub({clubStars:S.clubStars-item.cost,cosmetics:{...c,owned:[...c.owned,key]}}))return;
+ if(id!=null)openCardProfile(id);
+ else styleShop();
+}
+function equipStyle(key,id){
+ const item=STYLE_ITEMS.find(i=>i.id===key),c=S.cosmetics;
+ if(!c.owned.includes(key))return;
+ const cosmetics={...c};
+ if(item?.field)cosmetics.activeField=c.activeField===item.field?"default":item.field;
+ else{
+  if(!Number.isInteger(id) || !S.own[id])return;
+  cosmetics.cardFrames={...c.cardFrames};
+  if("frame-"+c.cardFrames[id]===key)delete cosmetics.cardFrames[id];
+  else if(item?.frame)cosmetics.cardFrames[id]=item.frame;
+  else return;
+ }
+ if(!commitClub({cosmetics}))return;
+ if(item?.field)return styleShop();
+ const cardNode=document.querySelector(`#collection [data-profile="${id}"] .card`);
+ if(cardNode)cardNode.outerHTML=card(DB[id]);
+ openCardProfile(id);
+}
+function buyButton(item,id){
+ return `<button class="btn sm gold" onclick="buyStyle('${item.id}',${id??"null"})" ${S.clubStars<item.cost?"disabled":""}>Купить · ${item.cost} ★</button>`;
+}
+function frameControls(id){
+ const active=S.cosmetics.cardFrames[id];
+ const frames=STYLE_ITEMS.filter(i=>i.frame);
+ const owned=frames.filter(i=>S.cosmetics.owned.includes(i.id));
+ const missing=frames.filter(i=>!owned.includes(i));
+ if(active==="legend")owned.push({id:"frame-legend",frame:"legend",name:"Легенда"});
+ return `<div class="frame-controls">
+  ${owned.length?`<b>Рамка карты</b>${owned.map(i=>`<button class="btn sm" onclick="equipStyle('${i.id}',${id})">${active===i.frame?"Снять":"Надеть"} · ${i.name}</button>`).join("")}`:""}
+  ${missing.length?`<details><summary>Купить рамку · Баланс ${S.clubStars} ★</summary>${missing.map(i=>`<div>${i.name} ${buyButton(i,id)}</div>`).join("")}</details>`:""}
+ </div>`;
+}
+function openOwnedCards(){
+ for(const key of Object.keys(collectionFilters))collectionFilters[key]="";
+ collectionFilters.status="owned";
+ iconsOnly=false;
+ go("coll");
+ window.scrollTo(0,0);
+}
+function styleShop(){
+ const tiles=STYLE_ITEMS.map(i=>{
+  const owned=S.cosmetics.owned.includes(i.id);
+  const action=!owned?buyButton(i):i.frame?
+   `<button class="btn sm" onclick="openOwnedCards()">Выбрать карту</button>`:
+   `<button class="btn sm" onclick="equipStyle('${i.id}')">${S.cosmetics.activeField===i.field?"Снять":"Надеть"}</button>`;
+  return `<article class="style-tile">
+   <div aria-hidden="true" class="style-art ${i.id}"><i></i></div>
+   <div><b>${i.name}</b><p>${i.frame?"Для всех карт · в досье":"Поле в составе"}</p></div>
+   ${action}</article>`;
+ }).join("");
+ $("#view").innerHTML=clubTabs("shop",true)+`<section class="club-page">
+  ${clubHeading("Магазин стиля")}
+  <p>Звёзды клуба и покупки сохраняются при Престиже. Стиль не влияет на игру.</p>
+  <div class="style-exchange"><b>${price(5000)} → 5 ★</b>
+   <button class="btn sm gold" onclick="exchangeCoins()" ${S.coins<5000?"disabled":""}>Обменять</button></div>
+  <div class="club-grid">${tiles}</div>
+  <button class="club-link" onclick="go('ach');clubGoals()">Заработать звёзды · Клубные цели →</button>
+ </section>`;
+}

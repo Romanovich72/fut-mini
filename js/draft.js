@@ -29,7 +29,7 @@ function readDraft(d,own){
  if(!Number.isInteger(stage) || stage<0 || stage>CUP_ROUNDS.length || (pending && stage!==0) || d.prize!==prize)return null;
  const opponent=prize?null:DRAFT_RIVALS[stage];
  if(!prize && (d.opponent?.n!==opponent.n || d.opponent.r!==opponent.r))return null;
- return {base:d.base,lineup:draftLineup(d.base,d.picks),offers:d.offers,picks:d.picks,stage,opponent,prize};
+ return {...readModifiers(d),base:d.base,lineup:draftLineup(d.base,d.picks),offers:d.offers,picks:d.picks,stage,opponent,prize};
 }
 function draftOffers(base){
  const pool=currentPool().filter(c=>!c.s && !base.includes(c.id) && DRAFT_SLOTS.some(slot=>POS[slot]===c.p));
@@ -63,7 +63,7 @@ function startDraft(){
  if(!validLineup(S.lineup,S.own)){toast("Сначала заполни все 7 позиций в составе");return}
  if(!canPayEntry(DRAFT_FEE))return;
  const base=S.lineup.slice();
- saveDraft({base,lineup:base.slice(),offers:draftOffers(base),picks:[null,null,null],
+ saveDraft({...readModifiers(null),base,lineup:base.slice(),offers:draftOffers(base),picks:[null,null,null],
   stage:0,opponent:DRAFT_RIVALS[0],prize:false},DRAFT_FEE);
 }
 function chooseDraftCard(i,id){
@@ -79,14 +79,14 @@ function exitDraft(){
 }
 function continueDraft(){
  const d=S.draft;
- if(busy || trainingOpen || !d || d.prize || draftPickIndex(d)!==-1)return;
+ if(busy || trainingOpen || !d || d.pendingModifierChoices || d.prize || draftPickIndex(d)!==-1)return;
  stopMatch2d();
  match(d);
 }
 function nextDraftRound(d,win,skipped){
  if(skipped || !win)return null;
  const stage=d.stage+1;
- return {...d,stage,opponent:DRAFT_RIVALS[stage]||null,prize:stage===CUP_ROUNDS.length};
+ return {...d,...roundModifiers(d,stage===CUP_ROUNDS.length),stage,opponent:DRAFT_RIVALS[stage]||null,prize:stage===CUP_ROUNDS.length};
 }
 
 
@@ -137,7 +137,7 @@ function draftSteps(d){
 function draftRoster(d){
  return `<section class="draft-roster">
   <h3>Временный состав</h3>
-  <div class="draft-rating">Рейтинг <b>${Math.round(teamRate(d.lineup))}</b> · Сыгранность <b>+${chemInfo(d.lineup).bonus}</b></div>
+  <div class="draft-rating">Рейтинг <b>${Math.round(teamRate(d.lineup)+tournamentRating(d))}</b> · Сыгранность <b>+${chemInfo(d.lineup).bonus}</b></div>
   ${d.lineup.map((id,i)=>{
    const c=DB[id];
    return `<div class="draft-player ${d.picks.includes(id)?"picked":""}">
@@ -185,11 +185,12 @@ function draftPage(){
  const kept=d.offers.flatMap((ids,j)=>ids.length?[]:[DB[d.base[DRAFT_SLOTS[j]]].n]);
  return `<section class="draft-panel">
   <h2>${i>=0?"Выбор "+(i+1)+" из 3":d.prize?"Драфт выигран!":"Драфт · "+CUP_ROUNDS[d.stage].n}</h2>
+  ${modifierPanel("draft",d)}
   ${draftSteps(d)}
   ${i>=0?draftChoice(d,i):d.prize?
    '<p>Три победы! Забери приз, чтобы начать новый драфт.</p>'+draftPackButton():
    `<h3>Соперник · ${d.opponent.n}</h3>
-    <button class="btn green" onclick="continueDraft()">Продолжить драфт</button>
+    <button class="btn green" onclick="continueDraft()" ${d.pendingModifierChoices?"disabled":""}>Играть дальше</button>
     <p>${draftPrizeText()} XP получают только свои карты. Пропуск завершит драфт без XP и приза за финал.</p>`}
   ${kept.length?`<p>Без замены в этом драфте — ${kept.join(", ")}.</p>`:""}
   ${draftRoster(d)}

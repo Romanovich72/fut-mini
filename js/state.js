@@ -50,6 +50,38 @@ function readSquads(source,lineup,own,active){
   lineup:i===active?lineup.slice():readLineup(source?.[i]?.lineup,own)
  }));
 }
+const STYLE_ITEMS=[
+ {id:"field-night",name:"Ночной стадион",cost:20,field:"night"},
+ {id:"field-gold",name:"Золотая арена",cost:35,field:"gold"},
+ {id:"frame-gold",name:"Золотая рамка",cost:15,frame:"gold"},
+ {id:"frame-neon",name:"Неоновая рамка",cost:25,frame:"neon"}
+];
+function readCosmetics(raw){
+ const ids=Array.isArray(raw?.owned)?raw.owned:[];
+ const owned=[...STYLE_ITEMS.map(item=>item.id),"frame-legend"].filter(id=>ids.includes(id));
+ const activeField=STYLE_ITEMS.find(item=>item.field && item.field===raw?.activeField && owned.includes(item.id))?.field||"default";
+ const cardFrames={};
+ for(const {id} of DB){
+  const frame=raw?.cardFrames?.[id];
+  if(typeof frame==="string" && owned.includes("frame-"+frame))cardFrames[id]=frame;
+ }
+ return {owned,activeField,cardFrames};
+}
+function bestStat(s,key,keeper=false){
+ return DB.reduce((best,c)=>keeper && c.p!=="ВРТ"?best:Math.max(best,s.playerStats[c.id]?.[key]||0),0);
+}
+function playedMatches(s){
+ return s.seasonStats.totals.m+s.hallOfFame.seasons.reduce((sum,row)=>sum+row.matches,0);
+}
+const CLUB_GOALS=[
+ ["scorer","Бомбардир-легенда","Голы одного игрока",50,15,s=>bestStat(s,"g")],
+ ["wall","Стена","Сейвы одного вратаря",30,15,s=>bestStat(s,"s",true)],
+ ["cup","Кубковый боец","Победы в Кубке без пропуска",3,20,s=>s.metaCounters.cupWinsNoSkip],
+ ["evo","Мастер эволюций","Завершённые эволюции за всё время",3,20,s=>s.metaCounters.evoCompletedTotal],
+ ["veteran","Ветеран клуба","Матчи без пропуска",100,20,playedMatches],
+ ["history","Летопись","Сезоны в Зале славы",3,25,s=>s.hallOfFame.seasons.length],
+ ["immortal","Непобедимый","Победы подряд в «Бессмертном»",5,15,s=>s.immortalBest]
+];
 function fresh(){
  const st=[
   byName("Дворовый Вратарь"),byName("Дворовый Защитник"),byName("Литвинов"),byName("Стена из 5Б"),
@@ -57,12 +89,13 @@ function fresh(){
  ];
  const own={};st.forEach(i=>own[i]=1);
  return{
+  clubStars:0,metaDone:{},cosmetics:readCosmetics(),metaCounters:{cupWinsNoSkip:0,evoCompletedTotal:0},
   playerStats:{},seasonStats:readSeasonStats(),hallOfFame:{seasons:[]},
   squads:readSquads(null,st,own,0),activeSquad:0,
   coins:300,own,lineup:st,wins:0,next:null,lvl:{},div:0,divPoints:0,daily:"",dailyDays:0,dailyCycleCompleted:false,rev:0,cup:{active:false,stage:0,trophies:0,freePacks:0,matchPending:false},
   cardXp:{},challengesDone:{},immortalStreak:0,immortalBest:0,prestige:0,
   iconPath:readIconPath(null,own),evolution:readEvolution(null,own),
-  draft:null,
+  fatal:{today:"",winsToday:0},draft:null,
   gauntlet:null,
   quiz:{chips:0,best:0,day:"",earnedToday:0,buys:{},pendingPick:null},
   season:0,
@@ -96,7 +129,7 @@ function readGauntlet(g,own){
  if(!Array.isArray(lineup) || (lineup.length && !validGauntletLineup(lineup,own,usedIds)))return null;
  const rival=GAUNTLET_RIVALS[stage];
  if(prize?opponent!==null:opponent?.n!==rival.n || opponent.e!==rival.e || opponent.r!==rival.r)return null;
- return {totalStages,stage,prize,usedIds:usedIds.slice(),lineup:lineup.slice(),opponent:prize?null:{...rival}};
+ return {...readModifiers(g),totalStages,stage,prize,usedIds:usedIds.slice(),lineup:lineup.slice(),opponent:prize?null:{...rival}};
 }
 function validCardXp(values,own,lvl){
  const result={};
@@ -210,6 +243,7 @@ function progressEvolution(next,m,win,against){
  const done=evolutionComplete(updated);
  next.evolution=done?{active:null,completed:{...next.evolution.completed,[a.id]:a.branch}}:
   {...next.evolution,active:updated};
+ if(done)next.metaCounters={...next.metaCounters,evoCompletedTotal:next.metaCounters.evoCompletedTotal+1};
  return {...updated,done};
 }
 function quizToday(quiz=S.quiz,day=new Date().toDateString()){
@@ -275,6 +309,7 @@ function sanitizeSave(x){
    prestige:nonnegativeInteger(x.prestige),
    iconPath:readIconPath(x.iconPath,own),evolution:readEvolution(x.evolution,own),
    quiz:sanitizeQuiz(x.quiz,today),
+   fatal:x.fatal?.today===today?{today,winsToday:nonnegativeInteger(x.fatal.winsToday)}:d.fatal,
    draft:x.draft?readDraft(x.draft,own):null,
    gauntlet:x.gauntlet?readGauntlet(x.gauntlet,own):null,
    dailyDays:Math.floor(n(x.dailyDays,n(x.streak,0,0,7),0,7)),
@@ -286,6 +321,14 @@ function sanitizeSave(x){
    trainBonus:validTrainingBonuses(x.trainBonus),boosters:validBoosters(x.boosters),
    next:typeof x.next?.n==="string"?{...x.next}:null
   };
+  z.clubStars=nonnegativeInteger(x.clubStars);
+  z.metaDone=Object.fromEntries(CLUB_GOALS.filter(([id])=>x.metaDone?.[id]===true).map(([id])=>[id,true]));
+  z.cosmetics=readCosmetics(x.cosmetics);
+  z.metaCounters=counters(x.metaCounters,["cupWinsNoSkip","evoCompletedTotal"]);
+  // Earlier saves only prove unskipped cup finals and current-season evolutions.
+  const finals=z.seasonStats.totals.trophies+z.hallOfFame.seasons.reduce((n,r)=>n+r.trophies,0);
+  z.metaCounters.cupWinsNoSkip=Math.max(z.metaCounters.cupWinsNoSkip,nonnegativeInteger(finals));
+  z.metaCounters.evoCompletedTotal=Math.max(z.metaCounters.evoCompletedTotal,Object.keys(z.evolution.completed).length);
   delete z.streak;
   if(z.next)z.next.r=n(z.next.r,60,0,120);
   return z;

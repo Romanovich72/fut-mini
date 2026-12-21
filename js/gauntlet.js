@@ -10,7 +10,7 @@ function gauntletSize(owned){
 function startGauntlet(){
  const totalStages=gauntletSize(Object.keys(S.own).length);
  if(busy || trainingOpen || S.gauntlet || !totalStages)return;
- const gauntlet={totalStages,stage:0,prize:false,usedIds:[],lineup:[],opponent:{...GAUNTLET_RIVALS[0]}};
+ const gauntlet={...readModifiers(null),totalStages,stage:0,prize:false,usedIds:[],lineup:[],opponent:{...GAUNTLET_RIVALS[0]}};
  const next={...S,gauntlet};
  if(!save(next))return;
  S=next;
@@ -76,14 +76,14 @@ function pickGauntlet(slot){
 }
 function playGauntlet(){
  const g=S.gauntlet;
- if(busy || trainingOpen || !g || g.prize || !validGauntletLineup(g.lineup,S.own,g.usedIds))return;
+ if(busy || trainingOpen || !g || g.pendingModifierChoices || g.prize || !validGauntletLineup(g.lineup,S.own,g.usedIds))return;
  stopMatch2d();
  match(null,null,g);
 }
 function nextGauntletRound(g,win,skipped){
  if(!win || skipped)return null;
  const stage=g.stage+1,prize=stage===g.totalStages;
- return {...g,stage,prize,usedIds:[...g.usedIds,...g.lineup],lineup:[],
+ return {...g,...roundModifiers(g,prize),stage,prize,usedIds:[...g.usedIds,...g.lineup],lineup:[],
   opponent:prize?null:{...GAUNTLET_RIVALS[stage]}};
 }
 function gauntletPackButton(){
@@ -147,14 +147,15 @@ function gauntletPage(){
  const chemistry=chemInfo(lineup);
  return `<section class="relay">
   <div class="path-heading"><h2>Эстафета составов</h2><strong>Этап ${g.stage+1} / ${g.totalStages}</strong></div>
+  ${modifierPanel("gauntlet",g)}
   <div class="relay-rival">${Album.icon("shield")} <b>${g.opponent.n}</b><strong>OVR ${g.opponent.r}</strong></div>
   <div class="path-heading"><b>Состав · ${lineup.filter(id=>id!=null).length} / 7</b>
    <button class="btn sm relay-auto" onclick="autoGauntlet()">Автоподбор</button></div>
   <div class="relay-slots">${lineup.map((id,i)=>`<button type="button" class="relay-slot"
    aria-label="Место ${i+1} · ${id==null?"Выбрать игрока":DB[id].n}" onclick="pickGauntlet(${i})">
    ${id==null?Album.icon("plus"):card(DB[id])}</button>`).join("")}</div>
-  <p>${ready?`Рейтинг ${Math.round(teamRate(lineup))} · Сыгранность +${chemistry.bonus} OVR`:"Выбери 7 разных карт без ограничений по позициям."}</p>
-  <button class="btn primary kickoff" onclick="playGauntlet()" ${ready?"":"disabled"}>Играть этап ${Album.icon("next")}</button>
+  <p>${ready?`Рейтинг ${Math.round(teamRate(lineup)+tournamentRating(g))} · Сыгранность +${chemistry.bonus} OVR`:"Выбери 7 разных карт без ограничений по позициям."}</p>
+  <button class="btn primary kickoff" onclick="playGauntlet()" ${ready&&!g.pendingModifierChoices?"":"disabled"}>Играть дальше ${Album.icon("next")}</button>
   ${g.usedIds.length?`<h3>Уже сыграли · ${g.usedIds.length}</h3>
    <div class="relay-used">${g.usedIds.map(id=>`<span>${DB[id].n}</span>`).join("")}</div>`:""}
   <button class="draft-exit" onclick="exitGauntlet()">Завершить эстафету</button>

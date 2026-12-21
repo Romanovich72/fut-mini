@@ -3,12 +3,12 @@ const GOAL_SECTORS = [195, 270, 345];
 let match2dState=null;
 function fixtureInfo(draft,challenge,gauntlet){
  if(gauntlet)return {mode:"Эстафета",detail:`Этап ${gauntlet.stage+1} / ${gauntlet.totalStages}`,
-  rival:gauntlet.opponent.n,away:gauntlet.opponent.r,home:Math.round(teamRate(gauntlet.lineup))};
+  rival:gauntlet.opponent.n,away:gauntlet.opponent.r,home:Math.round(teamRate(gauntlet.lineup)+tournamentRating(gauntlet))};
  const cup=!draft && !challenge && S.cup.active && S.cup.matchPending;
  const opponent=draft?.opponent || challenge?.opponent || S.next;
  const mode=draft?"Драфт":challenge?"Челлендж":cup?"Кубок":"Дивизион";
  const detail=challenge?challenge.name:draft||cup?CUP_ROUNDS[(draft||S.cup).stage].n:DIVISIONS[S.div].name;
- return {mode,detail,rival:opponent.n,away:opponent.r,home:Math.round(teamRate(draft?draft.lineup:S.lineup))};
+ return {mode,detail,rival:opponent.n,away:opponent.r,home:Math.round(teamRate(draft?draft.lineup:S.lineup)+tournamentRating(draft))};
 }
 function rivalShield(name){
  const words=name.match(/[\p{L}\p{N}]+/gu)||[];
@@ -241,6 +241,7 @@ function play(draft=null,challenge=null,gauntlet=null){
   if(!challenge)return;
  }
  const tournament=gauntlet||draft;
+ if(tournament?.pendingModifierChoices)return;
  const lineup=tournament?.lineup||S.lineup,opponent=tournament?.opponent || challenge?.opponent || S.next;
  if(lineup.some(x=>x==null)){toast('Сначала выставь всех 7 игроков в составе! ⚽');return}
  const players=makePlayers(lineup,opponent);
@@ -262,7 +263,7 @@ function play(draft=null,challenge=null,gauntlet=null){
  const atkBonus=Math.min(35,bonuses.atk)/100;
  const defBonus=Math.min(45,bonuses.def+(used.includes("shield")?15:0))/100;
  const luckBonus=bonuses.luck+(used.includes("luck")?100:0);
- const diff=teamRate(lineup)-opponent.r+TACTICS[tactic].mod+dMod;
+ const diff=teamRate(lineup)+tournamentRating(tournament)-opponent.r+TACTICS[tactic].mod+dMod;
  const fixture=fixtureInfo(draft,challenge,gauntlet);
  const skipNote=gauntlet?"Пропуск завершит эстафету без XP и приза за финал.":
   draft?"Пропуск завершит драфт без XP и приза за финал.":
@@ -661,7 +662,11 @@ function shotChance(m,our,direction,dive){
  const base=our?.5+m.diff*.02+plan.atk:.5-m.diff*.02+plan.opp;
  const bonus=our?m.atkBonus:-m.defBonus;
  const diveBonus=[-.25,.15,.35][Math.abs(direction-dive)];
- return clamp(base+bonus+diveBonus,our?.12:.15,our?.95:.8);
+ const chance=clamp(base+bonus+diveBonus,our?.12:.15,our?.95:.8);
+ const run=m.draft||m.gauntlet;
+ if(our && hasModifier(run,"atk_boost"))return Math.min(1,chance*1.1);
+ if(!our && hasModifier(run,"def_boost"))return chance*.85;
+ return chance;
 }
 function shootNow(our,p,direction=1,gkDive){
  const m=match2dState;
