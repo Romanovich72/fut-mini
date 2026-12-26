@@ -58,6 +58,65 @@ async function check(browser,width){
  assert.deepEqual(await page.evaluate(()=>S.draft),draft);
  await layout();
  assert.equal(await page.locator(".draft-loan").count(),1);
+ const entry=await page.evaluate(()=>localStorage.getItem(KEY));
+ await page.locator(".mod-pick button").first().click();
+ const starter=await page.evaluate(()=>S.draft.modifiers[0]);
+ for(let i=0;i<3;i++)await page.locator(".draft-choice").first().click();
+ const lineup=await page.evaluate(()=>S.draft.lineup);
+ for(const [stage,rating] of [64,76,89].entries()){
+  await page.reload();
+  await page.evaluate(()=>go("cup"));
+  const run=await page.evaluate(()=>S.draft);
+  assert.equal(run?.stage,stage);
+  assert.equal(run.opponent.r,rating);
+  assert.equal(run.loanId,draft.loanId);
+  assert.deepEqual(run.lineup,lineup);
+  assert.equal(run.modifiers[0],starter);
+  assert.equal(run.modifiers.length,stage+1);
+  assert.equal(run.pendingModifierChoices,null);
+  assert.match(await page.locator(".draft-panel h2").innerText(),[/1\/4/,/Полуфинал/i,/Финал/i][stage]);
+  await page.locator('[onclick="continueDraft()"]').click();
+  await page.locator("#matchStart").click();
+  await page.evaluate(skip=>{
+   const m=match2dState;
+   m.a=2;m.b=1;
+   if(skip){
+    m.shots=m.chanceCount;
+    $("#skipMatch").click();
+   }else endMatch2d();
+  },width===360 && stage<2);
+  const saved=await page.evaluate(()=>{
+   const raw=JSON.parse(localStorage.getItem(KEY)).draft;
+   return {raw,restored:load().draft,live:S.draft};
+  });
+  assert.equal(saved.raw?.stage,stage+1);
+  assert.deepEqual(saved.restored,saved.live);
+  if(stage<2){
+   await page.locator("#resultAction").click();
+   assert.match(await page.locator(".draft-panel h2").innerText(),stage===0?/Полуфинал/i:/Финал/i);
+   assert.equal(await page.locator('[onclick="continueDraft()"]:disabled').count(),1);
+   await page.reload();
+   await page.evaluate(()=>go("cup"));
+   assert.deepEqual(await page.evaluate(()=>S.draft),saved.live);
+   await page.locator(".mod-pick button").first().click();
+  }else{
+   assert.deepEqual(await page.evaluate(()=>{
+    const r=match2dState.result;
+    return [r.draftCoins,r.draftTokens,S.iconPath.tokens,S.draft.prize];
+   }),[650,2,2,true]);
+   await page.reload();
+   await page.evaluate(()=>go("cup"));
+   const packs=await page.evaluate(()=>S.stats.packs);
+   await page.locator('[onclick="claimDraftPack()"]').click();
+   await page.waitForFunction(()=>!S.draft);
+   assert.equal(await page.locator("#reveal .flip").count(),4);
+   assert.equal(await page.evaluate(()=>lastPackKey),"gold");
+   assert.deepEqual(await page.evaluate(()=>[load().draft,load().stats.packs,load().iconPath.tokens]),[null,packs+1,2]);
+  }
+ }
+ await page.evaluate(raw=>localStorage.setItem(KEY,raw),entry);
+ await page.reload();
+ await page.evaluate(()=>go("cup"));
  for(let i=0;i<3;i++)await page.locator(".draft-choice").first().click();
  await layout();
  assert.equal(await page.locator('[onclick="continueDraft()"]:disabled').count(),1);

@@ -98,8 +98,9 @@ function continueDraft(){
  match(d);
 }
 function nextDraftRound(d,win,skipped){
- if(skipped || !win)return null;
+ if(!win || d.prize)return null;
  const stage=d.stage+1,prize=stage===CUP_ROUNDS.length;
+ if(prize && skipped)return null;
  return {...d,...roundModifiers(d,prize),stage,opponent:DRAFT_RIVALS[stage]||null,prize,
   ...(prize?{loanId:null,lineup:draftLineup(d.base,d.picks)}:{})};
 }
@@ -176,7 +177,7 @@ function draftPage(){
    ${draftSteps(null)}
    <h3>${draftPrizeText()}</h3>
    <p>XP только своим картам. Бустеры не расходуются.</p>
-   <p>Поражение или пропуск — вылет. Монеты за матч и контракт остаются.</p>
+   <p>Поражение — вылет. Для приза сыграй финал без пропуска. Монеты за матч и контракт остаются.</p>
    ${ready?`<button class="btn green" onclick="startDraft()">Начать драфт · ${price(DRAFT_FEE)}</button>`:
     '<p>Заполни все 7 позиций для старта.</p><button class="btn" onclick="go(\'squad\')">К составу</button>'}
   </section>`;
@@ -192,7 +193,7 @@ function draftPage(){
    '<p>Забери пак для нового драфта.</p>'+draftPackButton():
    `<h3>Соперник · ${escapeHtml(d.opponent.n)}</h3>
     <button class="btn green" onclick="continueDraft()" ${d.pendingModifierChoices?"disabled":""}>Играть дальше</button>
-    <p>${draftPrizeText()} XP только своим картам. Пропуск — вылет без XP и приза.</p>`}
+    <p>${draftPrizeText()} XP только своим картам за матчи без пропуска. Для приза сыграй финал полностью.</p>`}
   ${kept.length?`<p>Без замены в этом драфте — ${escapeHtml(kept.join(", "))}.</p>`:""}
   ${draftRoster(d)}
   ${d.prize?"":'<button class="draft-exit" onclick="exitDraft()">Выйти из драфта</button>'}

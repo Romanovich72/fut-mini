@@ -1215,14 +1215,14 @@ function renderMatchResult(r){
  }
  const status=r.gauntletPrize?"Эстафета выиграна":r.gauntletContinues?"Этап пройден":
   r.gauntlet?"Эстафета завершена":r.challenge?(r.challengeReward?"Испытание пройдено":r.win?"":"Можно попробовать ещё раз"):
-  draft&&r.skipped?"Пропуск завершил драфт без XP и приза за финал":
+  draft&&r.skipped&&!r.continues?"Драфт завершён без XP за матч и приза за финал":
   r.prize?"Драфт выигран":round?.final?"Кубок выигран":
   r.continues?"Выход в следующий раунд":draft?"Драфт завершён":round?"Кубок завершён":"";
  $("#view").innerHTML=`<section class="game result">
   <h2 tabindex="-1">${escapeHtml(r.outcome)}</h2>
   ${matchBoard(r.fixture,r.a+" : "+r.b)}
   ${boosterBadges(r.usedBoosters)}
-  ${r.skipped && !draft && r.skipNote?`<p class="skip-note">${escapeHtml(r.skipNote)}</p>`:""}
+  ${r.skipped && r.skipNote && (!draft || r.continues)?`<p class="skip-note">${escapeHtml(r.skipNote)}</p>`:""}
   ${shootout?`<p class="series">Пенальти · ${shootout.a} : ${shootout.b}</p>`:""}
   ${status?`<p class="result-note">${escapeHtml(status)}</p>`:""}
   ${r.evolution?`<p class="result-note">${evolutionResult(r.evolution)}</p>`:""}

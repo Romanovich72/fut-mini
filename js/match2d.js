@@ -282,7 +282,7 @@ function play(draft=null,challenge=null,gauntlet=null){
  const diff=teamRate(lineup)+tournamentRating(tournament)-opponent.r+TACTICS[tactic].mod+dMod;
  const fixture=fixtureInfo(draft,challenge,gauntlet);
  const skipNote=gauntlet?"Пропуск завершит эстафету без XP и приза за финал.":
-  draft?"Пропуск завершит драфт без XP и приза за финал.":
+  draft?(draft.stage===CUP_ROUNDS.length-1?"Пропуск завершит драфт без XP и приза за финал.":"При пропуске победа выводит в следующий раунд. XP за матч не начисляются."):
   challenge?"Пропуск не засчитывает испытание":
   fixture.mode==="Дивизион" && S.div===7?"Пропуск не увеличивает серию и не даёт сундук. Поражение сбрасывает серию.":"";
  match2dState={log:[],matchStats:{},lastPasser:null,fixture,tactic,usedBoosters:used,skipNote,
