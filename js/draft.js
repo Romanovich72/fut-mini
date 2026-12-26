@@ -124,8 +124,8 @@ function draftRoster(d){
   ${d.lineup.map((id,i)=>{
    const c=DB[id];
    return `<div class="draft-player ${d.picks.includes(id)?"picked":""}">
-    <small>${i+1} · ${escapeHtml(c.p)}</small><span style="overflow-wrap:anywhere">${escapeHtml(c.n)}</span>
-    ${id===d.loanId?'<small class="draft-loan" style="background:var(--award);color:#161616;padding:3px 6px;border-radius:6px">Аренда</small>':!S.own[id]?"<small>Аренда</small>":""}<b>${lineupOvr(c)}</b>
+    <small>${i+1} · ${escapeHtml(c.p)}</small><span>${escapeHtml(c.n)}</span>
+    ${id===d.loanId?'<small class="draft-loan">Аренда</small>':!S.own[id]?"<small>Драфт</small>":""}<b>${lineupOvr(c)}</b>
    </div>`;
   }).join("")}
  </section>`;
@@ -133,7 +133,7 @@ function draftRoster(d){
 function draftChoice(d,i){
  const slot=DRAFT_SLOTS[i],before=chemInfo(d.lineup).bonus;
  return `<h3>${escapeHtml(DRAFT_POSITIONS[i])} · №${slot+1}</h3>
-  <p>Сейчас играет ${escapeHtml(DB[d.base[slot]].n)} · OVR ${lineupOvr(DB[d.base[slot]])}</p>
+  <p>Сейчас · ${escapeHtml(DB[d.base[slot]].n)} · OVR ${lineupOvr(DB[d.base[slot]])}</p>
   <div class="draft-choices">${d.offers[i].map(id=>{
    const c=DB[id],lineup=d.lineup.slice();
    lineup[slot]=id;
@@ -141,14 +141,14 @@ function draftChoice(d,i){
    return `<button type="button" class="draft-choice" onclick="chooseDraftCard(${i},${id})">
     <span class="draft-ovr ${rar(c.o)}">${lineupOvr(c)}<small>${escapeHtml(c.p)}</small></span>
     <span><b>${escapeHtml(c.n)}</b><small>${escapeHtml(lineupSkills(c).map(k=>SKILLS[k].n).join(" · "))}</small>
-     <small>Сыгранность ${delta>=0?"+":""}${delta} · ${S.own[id]?"Своя карта":"Аренда"}</small></span>
+     <small>Сыгранность ${delta>=0?"+":""}${delta} · ${S.own[id]?"В клубе":"На турнир"}</small></span>
     ${Album.icon("chevron")}
    </button>`;
   }).join("")}</div>`;
 }
 function draftPrizeText(){
  const tokens=S.iconPath.claimed?"":` и ${tokenCount(DRAFT_PRIZE_TOKENS)} «Пути к Кумиру»`;
- return `За победу в финале драфта — золотой пак, ${DRAFT_PRIZE_COINS} монет${tokens}.`;
+ return `За победу в финале — золотой пак, ${DRAFT_PRIZE_COINS} монет${tokens}.`;
 }
 function draftPage(){
  const d=S.draft;
@@ -156,11 +156,11 @@ function draftPage(){
   const ready=validLineup(S.lineup,S.own);
   return `<section class="draft-panel">
    <h2>Драфт на три матча</h2>
-   <p>Получи Кумира в аренду и выбери стартовое усиление. Замени защитника, полузащитника и нападающего.</p>
+   <p>Кумир в аренду · 3 замены · стартовое усиление</p>
    ${draftSteps(null)}
    <h3>${draftPrizeText()}</h3>
-   <p>XP получают только свои карты. Аренда действует до конца драфта. Бустеры не расходуются.</p>
-   <p>Поражение или пропуск завершает драфт без приза за финал. Монеты за матч и контракт сохраняются.</p>
+   <p>XP только своим картам. Бустеры не расходуются.</p>
+   <p>Поражение или пропуск — вылет. Монеты за матч и контракт остаются.</p>
    ${ready?`<button class="btn green" onclick="startDraft()">Начать драфт · ${price(DRAFT_FEE)}</button>`:
     '<p>Заполни все 7 позиций для старта.</p><button class="btn" onclick="go(\'squad\')">К составу</button>'}
   </section>`;
@@ -168,15 +168,15 @@ function draftPage(){
  const i=draftPickIndex(d);
  const kept=d.offers.flatMap((ids,j)=>ids.length?[]:[DB[d.base[DRAFT_SLOTS[j]]].n]);
  return `<section class="draft-panel">
-  <h2>${i>=0?"Выбор "+(i+1)+" из 3":d.prize?"Драфт выигран!":"Драфт · "+escapeHtml(CUP_ROUNDS[d.stage].n)}</h2>
-  ${d.loanId!=null?`<p>Кумир в аренде · <b>${escapeHtml(DB[d.loanId].n)}</b> · OVR ${lineupOvr(DB[d.loanId])}</p>`:""}
+  <h2>${i>=0?"Драфт · замена "+(i+1)+" из 3":d.prize?"Драфт выигран!":"Драфт · "+escapeHtml(CUP_ROUNDS[d.stage].n)}</h2>
+  ${d.loanId!=null?`<div class="loan-star"><strong>${lineupOvr(DB[d.loanId])}</strong><div><small>Кумир · аренда</small><b>${escapeHtml(DB[d.loanId].n)}</b></div><span>${escapeHtml(DB[d.loanId].p)}</span></div>`:""}
   ${modifierPanel("draft",d)}
-  ${draftSteps(d)}
+  ${i<0?draftSteps(d):""}
   ${i>=0?draftChoice(d,i):d.prize?
-   '<p>Три победы! Забери приз, чтобы начать новый драфт.</p>'+draftPackButton():
+   '<p>Забери пак для нового драфта.</p>'+draftPackButton():
    `<h3>Соперник · ${escapeHtml(d.opponent.n)}</h3>
     <button class="btn green" onclick="continueDraft()" ${d.pendingModifierChoices?"disabled":""}>Играть дальше</button>
-    <p>${draftPrizeText()} XP получают только свои карты. Пропуск завершит драфт без XP и приза за финал.</p>`}
+    <p>${draftPrizeText()} XP только своим картам. Пропуск — вылет без XP и приза.</p>`}
   ${kept.length?`<p>Без замены в этом драфте — ${escapeHtml(kept.join(", "))}.</p>`:""}
   ${draftRoster(d)}
   ${d.prize?"":'<button class="draft-exit" onclick="exitDraft()">Выйти из драфта</button>'}

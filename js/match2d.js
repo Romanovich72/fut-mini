@@ -90,7 +90,7 @@ function updateBoard(m){
  if($("#minute").textContent!==minute)$("#minute").textContent=minute;
 }
 function addFloatingText(text,x,y,color='#fff',size=24,player=null){const m=match2dState;if(!m)return;m.floatingTexts=m.floatingTexts||[];m.floatingTexts.push({text,x,y:Math.max(30,y),color,size,player,life:1})}
-function triggerGoalEffect(team){const m=match2dState;if(!m)return;const x=team===0?915:45,y=270,now=performance.now();m.goalEffect={x,y,started:now,duration:1250};m.particles=m.particles||[];for(let i=0;i<34;i++){const a=Math.random()*Math.PI*2,v=65+Math.random()*230,life=.65+Math.random()*.7;m.particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-35,life,maxLife:life,color:['#ffe65c','#ff6b2d','#48f7ff','#fff'][i%4],r:2+Math.random()*4})}addFloatingText('ГОООООЛ! 🔥',x,y-35,'#ffe65c',32)}
+function triggerGoalEffect(team){const m=match2dState;if(!m)return;const x=team===0?915:45,y=270,now=performance.now();m.goalEffect={x,y,started:now,duration:1250};m.particles=m.particles||[];for(let i=0;i<34;i++){const a=Math.random()*Math.PI*2,v=65+Math.random()*230,life=.65+Math.random()*.7;m.particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-35,life,maxLife:life,color:['#ffe65c','#ff6b2d','#48f7ff','#fff'][i%4],r:2+Math.random()*4})}addFloatingText('ГОЛ!',x,y-35,'#ffe65c',32)}
 function updateMatchEffects(){const m=match2dState;if(!m)return;const now=performance.now(),dt=Math.min(.06,Math.max(0,(now-(m.visualTime||now))/1000));m.visualTime=now;for(const f of m.floatingTexts||[]){f.life-=dt;f.y-=24*dt}m.floatingTexts=(m.floatingTexts||[]).filter(f=>f.life>0);for(const p of m.particles||[]){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=160*dt}m.particles=(m.particles||[]).filter(p=>p.life>0)}
 // Coordinates stay in the 960 × 540 pitch space, including the reserved UI rectangles.
 // Use the same bounds for label placement and painting, even near the touchline.
@@ -259,7 +259,7 @@ function play(draft=null,challenge=null,gauntlet=null){
  const tournament=gauntlet||draft;
  if(tournament?.pendingModifierChoices)return;
  const lineup=tournament?.lineup||S.lineup,opponent=tournament?.opponent || challenge?.opponent || S.next;
- if(lineup.some(x=>x==null)){toast('Сначала выставь всех 7 игроков в составе! ⚽');return}
+ if(lineup.some(x=>x==null)){toast('Сначала выставь всех 7 игроков в составе!');return}
  const players=makePlayers(lineup,opponent);
  const skills=players.filter(p=>p.team===0).flatMap(p=>p.skills);
  const bonuses=teamBonuses(skillCounts(skills));
@@ -506,8 +506,8 @@ function restartAfterShot(m,shot){
   m.lastTouch=m.players.indexOf(keeper);
   m.ball.x=keeper.x;
   m.ball.y=keeper.y;
-  if(shot.team===0)addMatchEvent(Math.floor(m.sec)+'′ — вратарь соперника спасает! 🧤');
-  addFloatingText('СУПЕРСЕЙВ! 🧤',keeper.x,keeper.y-68,'#72f5ff',26);
+  if(shot.team===0)addMatchEvent(Math.floor(m.sec)+'′ — вратарь соперника спасает!');
+  addFloatingText('СУПЕРСЕЙВ!',keeper.x,keeper.y-68,'#72f5ff',26);
   sfx('miss');
   m.restart='save';
   m.nextAction=m.sec+1.6;
@@ -521,8 +521,8 @@ function takePossession(m,tackler){
  m.lastTouch=m.players.indexOf(tackler);
  if(tackler.team===0)advanceContract(m,'tackles');
  m.possessionPasses=0;
- addMatchEvent('🛡️ '+tackler.name+' перехватывает мяч');
- addFloatingText('ПЕРЕХВАТ! 🛡️',tackler.x,tackler.y-68,'#75f6ff',25);
+ addMatchEvent(tackler.name+' перехватывает мяч');
+ addFloatingText('ПЕРЕХВАТ!',tackler.x,tackler.y-68,'#75f6ff',25);
  sfx('miss');
 }
 function shootFromPass(m,receiver){
@@ -650,7 +650,7 @@ function matchAction(){
  if(!carrier || carrier.gk)return;
  const our=carrier.team===0,dir=our?1:-1,goalZone=our?carrier.x>660:carrier.x<300;
  const skill=carrier.skills?.find(s=>['sniper','maestro','power','clutch','engine','poacher','tackle','rock'].includes(s));
- if(skill&&m.activeSkill!==skill){m.activeSkill=skill;addMatchEvent('✨ '+carrier.name+' активирует '+(SKILLS[skill]?.n||skill));const label=SKILLS[skill].n.toUpperCase();addFloatingText(label,carrier.x,carrier.y-68,'#ffe65c',22,carrier);sfx('kick')}
+ if(skill&&m.activeSkill!==skill){m.activeSkill=skill;addMatchEvent(carrier.name+' активирует '+(SKILLS[skill]?.n||skill));const label=SKILLS[skill].n.toUpperCase();addFloatingText(label,carrier.x,carrier.y-68,'#ffe65c',22,carrier);sfx('kick')}
  if(goalZone){if(our&&m.keyCount<2&&Math.random()<.42){showKeyMoment(carrier);return}shootNow(our,carrier);return}
  const passes=m.possessionPasses||0;
  if(passes<2){

@@ -49,12 +49,12 @@ function modifierPanel(mode,run){
  }).join("");
  const choices=run.pendingModifierChoices;
  return (badges?`<div class="mod-badges">${badges}</div>`:"")+(choices?`<section class="mod-pick">
-  <small>${run.stage===0?"Старт драфта":"Этап пройден"} · 1 из 2</small><h3>Выбери усиление${run.stage===0?" для первого матча":""}</h3>
+  <h3>${run.stage===0?"Стартовое усиление":"Выбери усиление"} <small>1 из 2</small></h3>
   <div>${choices.map(id=>{
    const mod=TOURNAMENT_MODIFIERS[id];
    return `<button onclick="chooseModifier('${mode}','${id}')">${Album.icon(mod.icon)}
     <b>${escapeHtml(mod.name)}</b><span>${escapeHtml(mod.effect)}</span></button>`;
-  }).join("")}</div><p>Действует до конца этого забега.</p></section>`:"");
+  }).join("")}</div></section>`:"");
 }
 
 // On file:// another tab can still read the old localStorage value just after

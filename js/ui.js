@@ -278,7 +278,7 @@ function checkAch(earned){
  }
 }
 function claimDaily(){
- if(!canDaily()){toast("Бонус уже получен сегодня! Заходи завтра 😊");return}
+ if(!canDaily()){toast("Сегодняшний бонус получен");return}
  const {day,reward,finalDay}=dailyReward();
  const next=packState({coins:S.coins+reward,daily:new Date().toDateString(),dailyDays:finalDay?0:day});
  if(finalDay)next.dailyCycleCompleted=true;
@@ -321,8 +321,8 @@ function pityHint(k){
  if(!hasPackGuarantee(k))return "";
  const {goldMiss,epicMiss}=readPity(S.pity);
  const due=n=>n===1?"в этом паке":"через "+n;
- return `<small class="pity" style="display:block;margin-top:6px;color:var(--award);font-size:12px;line-height:1.4">
-  Гарант · Золото+ ${due(PITY_LIMIT.gold-goldMiss)}<br>Эпик+ ${due(PITY_LIMIT.epic-epicMiss)}</small>`;
+ return `<small class="pity">
+  <b>Гарант</b> Золото+ ${due(PITY_LIMIT.gold-goldMiss)}<br>Эпик+ ${due(PITY_LIMIT.epic-epicMiss)}</small>`;
 }
 function packTile(k,p){
  return `<article class="pack ${k}">
@@ -736,7 +736,7 @@ function divBar(){
   <div class="progress"><div style="width:${Math.min(100,S.divPoints/d.req*100)}%"></div></div>
   <span>${escapeHtml(next.name)} · ${price(d.bonus,"+")}</span></div>`;
 }
-function tacticsHtml(){return `<div class="tactics">${Object.entries(TACTICS).map(([k,t])=>`<button class="btn ${k===tactic?'on':''}" onclick="setTactic('${k}')" title="${escapeHtml(t.desc)}">${escapeHtml(t.name.slice(t.name.indexOf(" ")+1))}</button>`).join("")}</div>`}
+function tacticsHtml(){return `<div class="tactics">${Object.entries(TACTICS).map(([k,t])=>`<button class="btn ${k===tactic?'on':''}" onclick="setTactic('${k}')" title="${escapeHtml(t.desc)}">${escapeHtml(t.name)}</button>`).join("")}</div>`}
 
 let challengeRefresh=null;
 function clearChallengeRefresh(){
@@ -837,7 +837,7 @@ function classicCup(){
    <h2>Кубок самых-самых</h2>
    <span class="cup-trophies">${Album.icon("cup")} Трофеи · ${c.trophies}</span>
   </div>
-  <p class="cup-caption">За победу в финале — золотой пак, трофей и ${price(CUP_PRIZE)}</p>
+  <p class="cup-caption">Победа в финале · золотой пак, трофей и ${price(CUP_PRIZE)}</p>
   <ol class="cup-grid">${steps.join("")}</ol>
   <div class="row">
    ${c.active?'<button class="btn primary" onclick="playCupRound()">Играть раунд</button>':
@@ -1025,7 +1025,7 @@ function matchReport(r){
  return `<section class="report">
   <h3>Протокол матча</h3>
   ${events.map(e=>`<div class="play ${escapeHtml(e.kind)}"><time>${e.min}′</time>
-   <span>${e.kind==="save"?"🧤":"⚽"} ${escapeHtml(DB[e.playerId]?.n||e.name)}${e.assistName?" (пас: "+escapeHtml(DB[e.assistId]?.n||e.assistName)+")":""}${e.kind==="oppGoal"?" — соперник":e.kind==="save"?" — сейв":""}</span></div>`).join("")||"<p>Без голов и опасных сейвов в основное время</p>"}
+   <span>${Album.icon(e.kind==="save"?"shield":"goal")} ${escapeHtml(DB[e.playerId]?.n||e.name)}${e.assistName?" (пас: "+escapeHtml(DB[e.assistId]?.n||e.assistName)+")":""}${e.kind==="oppGoal"?" — соперник":e.kind==="save"?" — сейв":""}</span></div>`).join("")||"<p>Без голов и опасных сейвов в основное время</p>"}
   ${p?`<div class="mvp"><b>Лучший игрок (MVP) · ${escapeHtml(DB[p.id]?.n||p.name)}</b><small>${escapeHtml(reason||"OVR "+p.ovr)}</small></div>`:""}
   ${r.skipped?"<p>Пропуск — в статистику клуба не записано</p>":""}
  </section>`;
@@ -2030,7 +2030,7 @@ document.addEventListener("DOMContentLoaded",function(){
   nav();
   home();
   renderSound();
-  if(window.__badSave)toast("⚠️ Сохранение повреждено; исходная копия сохранена отдельно");
+  if(window.__badSave)toast("Сохранение повреждено; исходная копия сохранена отдельно");
  }catch(error){
   console.error("FUT Mini startup failed",error);
   const view=document.querySelector("#view");

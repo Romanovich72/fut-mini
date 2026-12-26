@@ -1,8 +1,6 @@
 const SON_NAME="Смирнов М";
 const TEAM_NAME="Алмазные гончие";
-const TEAM_EMOJI="💎";
-const CLUB_LABEL="🔴⚪";
-const POS=["ВРТ","ЗАЩ","ЗАЩ","ЗАЩ","ПЗ","ПЗ","НАП"], EM={"ВРТ":"🧤","ЗАЩ":"🛡️","ПЗ":"🎯","НАП":"⚽"};
+const POS=["ВРТ","ЗАЩ","ЗАЩ","ЗАЩ","ПЗ","ПЗ","НАП"];
 const LBL=["СКР","УДР","ПАС","ЗАЩ"];
 const RN={bronze:"Бронза",silver:"Серебро",gold:"Золото",epic:"Эпик",icon:"Кумир"};
 const SELL={bronze:30,silver:60,gold:130,epic:260,icon:450};
@@ -87,9 +85,9 @@ const rar=o=>o>=90?"icon":o>=85?"epic":o>=80?"gold":o>=70?"silver":"bronze";
 const byName=n=>DB.find(c=>c.n===n).id;
 const PITY_LIMIT={gold:4,epic:10};
 const PACKS={
- bronze:{name:"Бронзовый пак",e:"📦",price:250,n:3,w:[78,21,1,0,0],son:0,d:"3 карты. Чаще бронза и серебро."},
- gold:{name:"Золотой пак",e:"🎁",price:700,n:4,w:[38,45,15.5,1.4,0.1],son:0,d:"4 карты. Шанс на золото, Эпика или Кумира."},
- mega:{name:"Мега-пак",e:"💎",price:1600,n:5,w:[0,52,41.7,6.0,0.3],son:0.001,d:"5 карт. Шанс на Эпик и очень редкого Кумира!"}
+ bronze:{name:"Бронзовый пак",price:250,n:3,w:[78,21,1,0,0],son:0,d:"3 карты. Чаще бронза и серебро."},
+ gold:{name:"Золотой пак",price:700,n:4,w:[38,45,15.5,1.4,0.1],son:0,d:"4 карты. Шанс на золото, Эпика или Кумира."},
+ mega:{name:"Мега-пак",price:1600,n:5,w:[0,52,41.7,6.0,0.3],son:0.001,d:"5 карт. Шанс на Эпик и очень редкого Кумира!"}
 };
 const CUP_FEE=300, CUP_PRIZE=1000, DRAFT_FEE=250;
 const CUP_ROUNDS=[{n:'1/4 финала',r:64},{n:'Полуфинал',r:76},{n:'Финал',r:89}];
@@ -117,20 +115,20 @@ const CHALLENGES=[
  {id:"noIcons",name:"Без легенд",rule:"Без Кумиров и секретной карты.",rating:83}
 ];
 const TACTICS={
- attack: {name:"⚔️ Атака", mod:0, reward:1.25, atk:0.06, opp:0.08, desc:"Больше голов и монет, но выше риск пропустить"},
- balance:{name:"⚖️ Баланс", mod:0, reward:1, atk:0, opp:0, desc:"Надёжно и предсказуемо"},
- defense:{name:"🛡️ Оборона", mod:0, reward:0.9, atk:-0.05, opp:-0.12, desc:"Сложнее пропустить, но меньше голов и монет"}
+ attack: {name:"Атака", mod:0, reward:1.25, atk:0.06, opp:0.08, desc:"Больше голов и монет, но выше риск пропустить"},
+ balance:{name:"Баланс", mod:0, reward:1, atk:0, opp:0, desc:"Надёжно и предсказуемо"},
+ defense:{name:"Оборона", mod:0, reward:0.9, atk:-0.05, opp:-0.12, desc:"Сложнее пропустить, но меньше голов и монет"}
 };
 // ===== 8 ДИВИЗИОНОВ: req = ОЧКИ (победа 3, ничья 1, поражение 0) =====
 const DIVISIONS=[
- {name:"Бронза",     em:"🥉", req:15, bonus:300,  oppMin:55, oppMax:66},
- {name:"Серебро",    em:"🥈", req:18, bonus:500,  oppMin:66, oppMax:73},
- {name:"Золото",     em:"🥇", req:21, bonus:800,  oppMin:73, oppMax:79},
- {name:"Платина",    em:"💎", req:24, bonus:1200, oppMin:79, oppMax:84},
- {name:"Изумруд",    em:"💚", req:30, bonus:1800, oppMin:84, oppMax:88},
- {name:"Эпик",       em:"💜", req:36, bonus:2500, oppMin:88, oppMax:92},
- {name:"Легенда",    em:"👑", req:45, bonus:4000, oppMin:92, oppMax:96},
- {name:"Бессмертный",em:"🔥", req:999,bonus:0,    oppMin:94, oppMax:102}
+ {name:"Бронза",      req:15, bonus:300,  oppMin:55, oppMax:66},
+ {name:"Серебро",     req:18, bonus:500,  oppMin:66, oppMax:73},
+ {name:"Золото",      req:21, bonus:800,  oppMin:73, oppMax:79},
+ {name:"Платина",     req:24, bonus:1200, oppMin:79, oppMax:84},
+ {name:"Изумруд",     req:30, bonus:1800, oppMin:84, oppMax:88},
+ {name:"Эпик",        req:36, bonus:2500, oppMin:88, oppMax:92},
+ {name:"Легенда",     req:45, bonus:4000, oppMin:92, oppMax:96},
+ {name:"Бессмертный", req:999,bonus:0,    oppMin:94, oppMax:102}
 ];
 const SKILLS={
  sniper:  {n:"Снайпер",      icon:"target",  type:"atk", value:8},

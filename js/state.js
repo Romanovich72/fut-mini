@@ -360,7 +360,7 @@ function save(state=S,expectedRev=state.rev){
   if(storedRev>expectedRev){
    if(!window.__saveConflictWarned){
     window.__saveConflictWarned=true;
-    toast("⚠️ В другой вкладке есть более свежий прогресс. Обнови эту страницу.");
+    toast("В другой вкладке есть более свежий прогресс. Обнови эту страницу.");
    }
    return false;
   }
@@ -373,7 +373,7 @@ function save(state=S,expectedRev=state.rev){
  }catch(error){
   if(!window.__saveWarned){
    window.__saveWarned=true;
-   setTimeout(()=>toast("⚠️ Не удалось сохранить прогресс"),0);
+   setTimeout(()=>toast("Не удалось сохранить прогресс"),0);
   }
   return false;
  }
@@ -420,15 +420,15 @@ function teamBonuses(counts){
 }
 function doUp(c){
  const ml=maxLvlOf(c);
- if(lvlOf(c.id)>=ml){toast(`Максимум для ${RN[rar(c.o)]}! ⭐`);return}
- if(S.coins<upCost(c)){toast(`Не хватает монет! Нужно ${upCost(c)}💰`);return}
+ if(lvlOf(c.id)>=ml){toast(`Максимум для ${RN[rar(c.o)]}`);return}
+ if(S.coins<upCost(c)){toast(`Не хватает монет! Нужно ${upCost(c)} монет`);return}
  const next={...S,coins:S.coins-upCost(c),lvl:{...S.lvl,[c.id]:lvlOf(c.id)+1},achDone:{...S.achDone}};
  const earned=earnAchievements(next);
  if(!save(next))return;
  S=next;
  setCoins(true);
  sfx("levelUp");
- confetti(20);toast(`${c.n} → уровень ${lvlOf(c.id)}! ⬆️`);
+ confetti(20);toast(`${c.n} → уровень ${lvlOf(c.id)}`);
  checkAch(earned);
  if(tab==="coll"){
   if($("#mbox .card-profile")){
