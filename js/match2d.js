@@ -3,28 +3,28 @@ const GOAL_SECTORS = [195, 270, 345];
 let match2dState=null;
 function fixtureInfo(draft,challenge,gauntlet){
  if(gauntlet)return {mode:"Эстафета",detail:`Этап ${gauntlet.stage+1} / ${gauntlet.totalStages}`,
-  rival:gauntlet.opponent.n,away:gauntlet.opponent.r,home:Math.round(teamRate(gauntlet.lineup)+tournamentRating(gauntlet))};
+  rival:gauntlet.opponent.n,away:gauntlet.opponent.r,home:fixtureRating(gauntlet)};
  const cup=!draft && !challenge && S.cup.active && S.cup.matchPending;
  const opponent=draft?.opponent || challenge?.opponent || S.next;
  const mode=draft?"Драфт":challenge?"Челлендж":cup?"Кубок":"Дивизион";
  const detail=challenge?challenge.name:draft||cup?CUP_ROUNDS[(draft||S.cup).stage].n:DIVISIONS[S.div].name;
- return {mode,detail,rival:opponent.n,away:opponent.r,home:Math.round(teamRate(draft?draft.lineup:S.lineup)+tournamentRating(draft))};
+ return {mode,detail,rival:opponent.n,away:opponent.r,home:fixtureRating(draft)};
 }
 function rivalShield(name){
+ name=String(name);
  const words=name.match(/[\p{L}\p{N}]+/gu)||[];
  const initials=words.slice(0,2).map(word=>word[0]).join("").toUpperCase()||"ФК";
  let hue=0;
  for(const ch of name)hue=(hue*31+ch.codePointAt(0))%360;
- return `<span class="away-badge" aria-hidden="true" style="--hue:${hue}">${initials}</span>`;
+ return `<span class="away-badge" aria-hidden="true" style="--hue:${hue}">${escapeHtml(initials)}</span>`;
 }
 function matchBoard(f,score="VS"){
- const rival=String(f.rival).replaceAll("&","&amp;").replaceAll("<","&lt;");
  return `<div class="fixture">
-  <div class="mode">${Album.icon(f.mode==="Дивизион"?"match":"cup")} ${f.mode} · ${f.detail}</div>
+  <div class="mode">${Album.icon(f.mode==="Дивизион"?"match":"cup")} ${escapeHtml(f.mode)} · ${escapeHtml(f.detail)}</div>
   <div class="teams">
-   <div class="side"><span class="crest"></span><b>${TEAM_NAME}</b><small>OVR ${f.home}</small></div>
-   <div class="middle"><strong id="score">${score}</strong><span id="minute"></span></div>
-   <div class="side">${rivalShield(String(f.rival))}<b>${rival}</b><small>OVR ${f.away}</small></div>
+   <div class="side"><span class="crest"></span><b>${escapeHtml(TEAM_NAME)}</b><small>OVR ${escapeHtml(f.home)}</small></div>
+   <div class="middle"><strong id="score">${escapeHtml(score)}</strong><span id="minute"></span></div>
+   <div class="side">${rivalShield(f.rival)}<b>${escapeHtml(f.rival)}</b><small>OVR ${escapeHtml(f.away)}</small></div>
   </div>
  </div>`;
 }
@@ -45,7 +45,7 @@ function match(draft=null,challenge=null,gauntlet=null){
  $("#view").innerHTML=`<section class="game prep">
   ${matchBoard(f)}
   ${f.mode==="Дивизион"?divBar():""}
-  ${challenge?`<p class="challenge-rule">${challenge.rule} За победу ${price(CHALLENGE_PRIZE,"+")} и бустер.</p>`:""}
+  ${challenge?`<p class="challenge-rule">${escapeHtml(challenge.rule)} За победу ${price(CHALLENGE_PRIZE,"+")} и бустер.</p>`:""}
   <div class="tactic-row"><b>Тактика</b>${tacticsHtml()}</div>
   ${draft||gauntlet?"":'<section class="bstbox" id="matchBoosters"></section>'}
   <section id="contractPanel"></section>
@@ -71,16 +71,18 @@ function liveMatch(m){
    <button class="btn" id="speedToggle" onclick="toggleMatchSpeed()">Скорость ×2</button>
    <button class="btn" id="skipMatch" onclick="skipMatch()">Пропустить</button>
   </div>
-  ${m.skipNote?`<p class="skip-note" id="skipNote">${m.skipNote}</p>`:""}
+  ${m.skipNote?`<p class="skip-note" id="skipNote">${escapeHtml(m.skipNote)}</p>`:""}
   ${boosterBadges(m.usedBoosters)}
   <section id="contractPanel" aria-live="polite"></section>
   <div class="match-events" id="matchEvents">0′ — Свисток! Матч начался.</div>
  </section>`;
  if(m.skipNote)$("#skipMatch").setAttribute("aria-describedby","skipNote");
  showContractProgress(m);
- drawPitch();
+ // Tournament fixtures can live on the Cup tab as well as on Match.
+ m.screen=tab;
+ m.canvas=$("#matchCanvas");
  window.scrollTo(0,0);
- if($("#matchCanvas").getBoundingClientRect().bottom>innerHeight)$(".game").scrollIntoView();
+ if(m.canvas.getBoundingClientRect().bottom>innerHeight)$(".game").scrollIntoView();
 }
 function updateBoard(m){
  const score=m.a+" : "+m.b,minute=Math.min(90,Math.floor(m.sec))+"′";
@@ -165,7 +167,11 @@ function drawBall(x,m,unit){
  x.restore();
 }
 function drawPitch(){
- const c=document.querySelector('#matchCanvas');if(!c)return;updateMatchEffects();const x=c.getContext('2d'),w=c.width,h=c.height,m=match2dState,now=performance.now();x.clearRect(0,0,w,h);
+ const m=match2dState,c=m?.canvas;
+ if(!c?.isConnected)return;
+ updateMatchEffects();
+ const x=c.getContext("2d"),w=c.width,h=c.height,now=performance.now();
+ x.clearRect(0,0,w,h);
  for(let i=0;i<8;i++){x.fillStyle=i%2?'#18833d':'#1c9145';x.fillRect(0,i*h/8,w,h/8)}x.strokeStyle='#ffffffbb';x.lineWidth=3;x.strokeRect(18,18,w-36,h-36);x.beginPath();x.moveTo(w/2,18);x.lineTo(w/2,h-18);x.stroke();x.beginPath();x.arc(w/2,h/2,70,0,Math.PI*2);x.stroke();x.strokeRect(18,h*.28,135,h*.44);x.strokeRect(w-153,h*.28,135,h*.44);x.strokeRect(18,h*.39,54,h*.22);x.strokeRect(w-72,h*.39,54,h*.22);
  const pulse=m?.goalEffect?Math.max(0,1-(now-m.goalEffect.started)/m.goalEffect.duration):0;for(const gx of [18,942]){const activePulse=m?.goalEffect&&((gx<100&&m.goalEffect.x<100)||(gx>900&&m.goalEffect.x>900))?pulse:0;x.save();x.translate(gx<100?-activePulse*Math.sin(now*.07)*5:activePulse*Math.sin(now*.07)*5,0);x.strokeStyle=activePulse?'rgba(255,226,74,'+(.5+activePulse*.5)+')':'#fff';x.lineWidth=activePulse?4:3;x.strokeRect(gx+(gx<100?-14:0),205,14,130);x.beginPath();for(let y=214;y<335;y+=18){x.moveTo(gx+(gx<100?-14:0),y);x.lineTo(gx+(gx<100?0:14),y+10)}x.stroke();x.restore()}
  if(pulse){x.save();x.strokeStyle='rgba(0,238,255,'+pulse+')';x.lineWidth=7;x.shadowColor='#00efff';x.shadowBlur=24;x.strokeRect(5,5,w-10,h-10);x.restore()}
@@ -216,7 +222,17 @@ function drawPitch(){
 }
 }
 function toggleMatchSpeed(){if(!match2dState)return;match2dState.speed=match2dState.speed===2?1:2;$('#speedToggle').textContent=match2dState.speed===2?'Скорость ×1':'Скорость ×2'}
-function addMatchEvent(text){const e=$('#matchEvents');if(!e)return;const a=match2dState?.eventLog||(match2dState.eventLog=[]);a.unshift(String(text));a.length=4;e.innerHTML=a.map(v=>'<div>'+v+'</div>').join('')}
+function addMatchEvent(text){
+ const list=$("#matchEvents"),m=match2dState;
+ if(!list || !m)return;
+ const log=m.eventLog??=[];
+ log.unshift(String(text));
+ if(log.length>4)log.pop();
+ const row=document.createElement("div");
+ row.textContent=log[0];
+ list.prepend(row);
+ while(list.childNodes.length>log.length)list.lastChild.remove();
+}
 function shortPlayerName(fullName){
  const parts=fullName.trim().split(/\s+/);
  const last=parts[parts.length-1];
@@ -275,14 +291,16 @@ function play(draft=null,challenge=null,gauntlet=null){
  skipped:false,
  contractKey:selectedContract,contractDone:0,contractTarget:COACH_CONTRACTS[selectedContract].target,players,ball:{x:480,y:270,flight:null},a:0,b:0,sec:0,speed:1,shots:0,chanceCount:Math.random()<.5?3:4,nextAction:1.2,keyCount:0,lastTouch:6,diff,atkBonus,defBonus,boostPass:used.includes("pass"),speedBoost:used.includes("speed"),opponent:opponent.r,luckBonus,possessionPasses:0,shot:null,floatingTexts:[],particles:[],done:false};
  liveMatch(match2dState);
- sfx('whistle');startMatchClock(match2dState);bindMatchAim($('#matchCanvas'));
+ sfx("whistle");
+ bindMatchAim(match2dState.canvas);
+ startMatchClock(match2dState);
 }
 
 function bindMatchAim(canvas){
  const m=match2dState;
  canvas.onpointermove=handleMatchHover;
  canvas.onpointerdown=event=>{
-  if(!event.isPrimary || event.button!==0 || !m.keyMoment)return;
+  if(!event.isPrimary || event.button!==0 || !m.keyMoment || m.pausedAt!=null)return;
   canvas.setPointerCapture(event.pointerId);
   m.pointerStart={id:event.pointerId, point:canvasPoint(event), moment:m.keyMoment};
  };
@@ -302,15 +320,68 @@ function bindMatchAim(canvas){
   }
  };
 }
-function startMatchClock(m){
- m.timer=setInterval(()=>{
-  if(m!==match2dState || m.done)return;
-  if(m.keyMoment && performance.now()>=m.keyMoment.deadline)resolveKeyShot(Math.floor(Math.random()*3),true);
-  stepMatch();
-  m.sec=Math.min(90,m.sec+.14*m.speed*(m.keyMoment?.slowMo ? .25 : 1));
-  if(m.sec>=90)endMatch2d();
- },40);
+function activePitch(m){
+ if(m!==match2dState || m.done || m.pausedAt!=null)return false;
+ if(tab!==m.screen || !m.canvas.isConnected){
+  stopMatch2d();
+  return false;
+ }
+ if(document.hidden){
+  pauseMatch2d();
+  return false;
+ }
+ return true;
 }
+// Game time advances only on the fixed tick. Several changes can share one paint.
+function requestPitchFrame(m){
+ if(m.frame!=null || m.pausedAt!=null || m.done)return;
+ m.frame=requestAnimationFrame(()=>{
+  m.frame=null;
+  if(activePitch(m))drawPitch();
+ });
+}
+function tickMatch(m){
+ if(!activePitch(m))return;
+ if(m.keyMoment && performance.now()>=m.keyMoment.deadline)resolveKeyShot(Math.floor(Math.random()*3),true);
+ stepMatch();
+ m.sec=Math.min(90,m.sec+.14*m.speed*(m.keyMoment?.slowMo ? .25 : 1));
+ if(m.sec>=90)endMatch2d();
+ else requestPitchFrame(m);
+}
+function startMatchClock(m){
+ if(m.timer!=null || !activePitch(m))return;
+ m.timer=setInterval(()=>tickMatch(m),40);
+ requestPitchFrame(m);
+}
+function stopMatchClock(m){
+ clearInterval(m.timer);
+ if(m.frame!=null)cancelAnimationFrame(m.frame);
+ m.timer=m.frame=null;
+}
+function pauseMatch2d(){
+ const m=match2dState;
+ if(!m || m.done || m.pausedAt!=null)return;
+ m.pausedAt=performance.now();
+ m.pointerStart=null;
+ stopMatchClock(m);
+}
+function resumeMatch2d(){
+ const m=match2dState;
+ if(!m || m.done || m.pausedAt==null || document.hidden)return;
+ const now=performance.now(),elapsed=now-m.pausedAt;
+ m.pausedAt=null;
+ // Preserve the player's remaining aim time and any pass in flight.
+ if(m.keyMoment){
+  m.keyMoment.started+=elapsed;
+  m.keyMoment.deadline+=elapsed;
+ }
+ if(m.goalEffect)m.goalEffect.started+=elapsed;
+ m.visualTime=now;
+ startMatchClock(m);
+}
+document.addEventListener("visibilitychange",()=>document.hidden?pauseMatch2d():resumeMatch2d());
+window.addEventListener("pagehide",event=>event.persisted===false?stopMatch2d():pauseMatch2d());
+window.addEventListener("pageshow",resumeMatch2d);
 
 function passTo(m,carrier,receiver,keyPass=false){
  const dir=carrier.team?-1:1;
@@ -526,7 +597,6 @@ function stepMatch(){
     m.ball.flight=null;
     m.ball.trail=[];
     takePossession(m,defender||carrier);
-    drawPitch();
     return;
    }
   }
@@ -573,7 +643,6 @@ function stepMatch(){
   m.nextAction=m.sec+2.6;
   matchAction();
  }
- drawPitch()
 }
 function matchAction(){
  const m=match2dState;if(!m||m.done||m.keyMoment||m.ball.flight)return;
@@ -618,7 +687,7 @@ function showKeyMoment(p){
  const hint=$("#aimHint");
  hint.hidden=false;
  hint.firstElementChild.textContent=moment.receiver?"Бей или пасуй":"Выбери угол ворот";
- drawPitch();
+ requestPitchFrame(m);
 }
 function closeAim(m){
  if($("#aimHint"))$("#aimHint").hidden=true;
@@ -631,7 +700,7 @@ function resolveKeyShot(direction,automatic=false){
 }
 function resolveKeyChoice(action,direction,automatic=false){
  const m=match2dState, moment=m?.keyMoment;
- if(!moment || m.done)return;
+ if(!moment || m.done || m.pausedAt!=null)return;
  if(!automatic && performance.now()>=moment.deadline){automatic=true;direction=Math.floor(Math.random()*3)}
  if(action==='pass'&&!automatic&&!moment.receiver)return;
  closeAim(m);
@@ -641,7 +710,7 @@ function resolveKeyChoice(action,direction,automatic=false){
   if(automatic)addMatchEvent('Время вышло — автоудар');
   shootNow(true,moment.p,direction,moment.gkDive);
  }
- drawPitch();
+ requestPitchFrame(m);
 }
 function canvasPoint(e){const c=$('#matchCanvas'),r=c.getBoundingClientRect();return{x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height}}
 function aimSector(point){
@@ -689,8 +758,8 @@ function shootNow(our,p,direction=1,gkDive){
  if(!m.skipped)sfx('kick');
 }
 function clearMatch2dTimers(m){
- clearInterval(m.timer);
- m.timer=null;
+ stopMatchClock(m);
+ m.pausedAt=null;
  closeAim(m);
  if(m.ball.flight?.keyPass)m.ball.flight=null;
 }
@@ -709,7 +778,7 @@ function endMatch2d(){
  clearMatch2dTimers(m);
  addMatchEvent('90′ — Финальный свисток!');
  sfx('whistle');
- drawPitch();
+ updateBoard(m);
  if(m.a!==m.b){
   finish(m.a,m.b,m.luckBonus);
   return;
@@ -721,7 +790,7 @@ function endMatch2d(){
 }
 function skipMatch(){
  const m=match2dState;
- if(!m||m.done)return;
+ if(!m || m.done || m.pausedAt!=null)return;
  m.skipped=true;
  const flight=m.ball.flight;
  if(flight?.kind==="shot")recordShot(m,flight);

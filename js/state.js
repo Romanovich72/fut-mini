@@ -82,6 +82,12 @@ const CLUB_GOALS=[
  ["history","Летопись","Сезоны в Зале славы",3,25,s=>s.hallOfFame.seasons.length],
  ["immortal","Непобедимый","Победы подряд в «Бессмертном»",5,15,s=>s.immortalBest]
 ];
+function readPity(raw){
+ return {
+  goldMiss:Math.min(PITY_LIMIT.gold-1,nonnegativeInteger(raw?.goldMiss)),
+  epicMiss:Math.min(PITY_LIMIT.epic-1,nonnegativeInteger(raw?.epicMiss))
+ };
+}
 function fresh(){
  const st=[
   byName("Дворовый Вратарь"),byName("Дворовый Защитник"),byName("Литвинов"),byName("Стена из 5Б"),
@@ -95,7 +101,7 @@ function fresh(){
   coins:300,own,lineup:st,wins:0,next:null,lvl:{},div:0,divPoints:0,daily:"",dailyDays:0,dailyCycleCompleted:false,rev:0,cup:{active:false,stage:0,trophies:0,freePacks:0,matchPending:false},
   cardXp:{},challengesDone:{},immortalStreak:0,immortalBest:0,prestige:0,
   iconPath:readIconPath(null,own),evolution:readEvolution(null,own),
-  fatal:{today:"",winsToday:0},draft:null,
+  fatal:{today:"",winsToday:0},draft:null,pity:readPity(),
   gauntlet:null,
   quiz:{chips:0,best:0,day:"",earnedToday:0,buys:{},pendingPick:null},
   season:0,
@@ -235,7 +241,7 @@ function readEvolution(value,own){
 }
 function progressEvolution(next,m,win,against){
  const a=next.evolution.active;
- if(!a || m.skipped || !m.lineup?.includes(a.id) || !next.own[a.id])return null;
+ if(!a || m.skipped || m.draft?.loanId===a.id || !m.lineup?.includes(a.id) || !next.own[a.id])return null;
  const row=m.matchStats?.[a.id]||{};
  const actions=a.branch==="attack"?(row.g||0)+(row.a||0):(row.t||0)+(row.s||0);
  const updated={...a,matches:a.matches+1,wins:a.wins+Number(win),
@@ -308,7 +314,7 @@ function sanitizeSave(x){
    immortalStreak:nonnegativeInteger(x.immortalStreak),immortalBest:Math.max(nonnegativeInteger(x.immortalBest),nonnegativeInteger(x.immortalStreak)),
    prestige:nonnegativeInteger(x.prestige),
    iconPath:readIconPath(x.iconPath,own),evolution:readEvolution(x.evolution,own),
-   quiz:sanitizeQuiz(x.quiz,today),
+   quiz:sanitizeQuiz(x.quiz,today),pity:readPity(x.pity),
    fatal:x.fatal?.today===today?{today,winsToday:nonnegativeInteger(x.fatal.winsToday)}:d.fatal,
    draft:x.draft?readDraft(x.draft,own):null,
    gauntlet:x.gauntlet?readGauntlet(x.gauntlet,own):null,

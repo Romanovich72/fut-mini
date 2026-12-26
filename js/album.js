@@ -125,9 +125,14 @@ const Album=(()=>{
   x.translate(55,20);x.scale(.14,.14);badge(x);x.restore();
  }
  function asset(key,canvas){
-  document.documentElement.style.setProperty("--"+key,"url("+canvas.toDataURL()+")");
+  const url=canvas.toDataURL();
+  document.documentElement.style.setProperty("--"+key,"url("+url+")");
+  return url;
  }
- asset("crest",paint(100,110,3,badge));
+ const favicon=document.createElement("link");
+ favicon.rel="icon";
+ favicon.href=asset("crest",paint(100,110,3,badge));
+ document.head.appendChild(favicon);
  document.querySelector(".balance").insertAdjacentHTML("afterbegin",icon("coin"));
  for(const kit of Object.keys(kits))asset(kit,paint(100,100,2,x=>jersey(x,kit)));
  // Foil illustrations in a shared 240 × 344 print space.

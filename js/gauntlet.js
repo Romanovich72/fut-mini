@@ -61,7 +61,7 @@ function pickGauntlet(slot){
  box.innerHTML=`<div class="relay-picker">
   <h2>Игрок на место ${slot+1}</h2>
   <div class="row">${options.map(c=>`<button type="button" class="card-action" aria-pressed="${c.id===lineup[slot]}"
-   aria-label="${c.n}, OVR ${ovrOf(c)}">${card(c)}</button>`).join("")}</div>
+   aria-label="${escapeHtml(c.n)}, OVR ${ovrOf(c)}">${card(c)}</button>`).join("")}</div>
   <button class="btn" onclick="closeM()">Отмена</button>
  </div>`;
  const picker=box.firstElementChild;
@@ -89,32 +89,10 @@ function nextGauntletRound(g,win,skipped){
 function gauntletPackButton(){
  return '<button class="btn gold" onclick="claimGauntletPack()">Забрать пак Эстафеты</button>';
 }
-let claimingGauntletPack=false;
-async function claimGauntletPack(){
- const g=S.gauntlet;
- if(busy || trainingOpen || claimingGauntletPack || !g?.prize)return;
- claimingGauntletPack=true;
- const claim=()=>{
-  if(S.gauntlet!==g || !g.prize || busy || trainingOpen)return;
-  const next=packState({gauntlet:null});
-  const reward=grantPack(gauntletPrizeDef(g.totalStages).pack,next);
-  const earned=earnAchievements(next);
-  if(!save(next))return;
-  S=next;
-  go("shop",true);
-  revealGrantedPack(reward,earned);
- };
- try{
-  if(navigator.locks)await navigator.locks.request(KEY+"-gauntlet-pack",claim);
-  else claim();
- }catch(error){
-  if(S.gauntlet!==g){console.warn("Пак эстафеты сохранён, ошибка показа",error);return}
-  toast("Не удалось забрать пак. Попробуй ещё раз.");
- }finally{claimingGauntletPack=false}
-}
+function claimGauntletPack(){return claimTournamentPack("gauntlet")}
 function gauntletRewards(total){
  const prize=gauntletPrizeDef(total);
- return `<strong>${Album.icon("gift")} ${PACKS[prize.pack].name}</strong>
+ return `<strong>${Album.icon("gift")} ${escapeHtml(PACKS[prize.pack].name)}</strong>
   <span>${price(prize.coins,"+")} · 1 бустер</span>
   ${prize.tokens && !S.iconPath.claimed?`<span>+${tokenCount(prize.tokens)} «Пути к Кумиру»</span>`:""}`;
 }
@@ -148,16 +126,16 @@ function gauntletPage(){
  return `<section class="relay">
   <div class="path-heading"><h2>Эстафета составов</h2><strong>Этап ${g.stage+1} / ${g.totalStages}</strong></div>
   ${modifierPanel("gauntlet",g)}
-  <div class="relay-rival">${Album.icon("shield")} <b>${g.opponent.n}</b><strong>OVR ${g.opponent.r}</strong></div>
+  <div class="relay-rival">${Album.icon("shield")} <b>${escapeHtml(g.opponent.n)}</b><strong>OVR ${g.opponent.r}</strong></div>
   <div class="path-heading"><b>Состав · ${lineup.filter(id=>id!=null).length} / 7</b>
    <button class="btn sm relay-auto" onclick="autoGauntlet()">Автоподбор</button></div>
   <div class="relay-slots">${lineup.map((id,i)=>`<button type="button" class="relay-slot"
-   aria-label="Место ${i+1} · ${id==null?"Выбрать игрока":DB[id].n}" onclick="pickGauntlet(${i})">
+   aria-label="Место ${i+1} · ${id==null?"Выбрать игрока":escapeHtml(DB[id].n)}" onclick="pickGauntlet(${i})">
    ${id==null?Album.icon("plus"):card(DB[id])}</button>`).join("")}</div>
-  <p>${ready?`Рейтинг ${Math.round(teamRate(lineup)+tournamentRating(g))} · Сыгранность +${chemistry.bonus} OVR`:"Выбери 7 разных карт без ограничений по позициям."}</p>
+  <p>${ready?`Рейтинг ${fixtureRating(g)} · Сыгранность +${chemistry.bonus} OVR`:"Выбери 7 разных карт без ограничений по позициям."}</p>
   <button class="btn primary kickoff" onclick="playGauntlet()" ${ready&&!g.pendingModifierChoices?"":"disabled"}>Играть дальше ${Album.icon("next")}</button>
   ${g.usedIds.length?`<h3>Уже сыграли · ${g.usedIds.length}</h3>
-   <div class="relay-used">${g.usedIds.map(id=>`<span>${DB[id].n}</span>`).join("")}</div>`:""}
+   <div class="relay-used">${g.usedIds.map(id=>`<span>${escapeHtml(DB[id].n)}</span>`).join("")}</div>`:""}
   <button class="draft-exit" onclick="exitGauntlet()">Завершить эстафету</button>
  </section>`;
 }

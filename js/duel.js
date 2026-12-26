@@ -3,6 +3,9 @@ let fatalRun=null;
 function fatalWins(day){
  return S.fatal.today===day?S.fatal.winsToday:0;
 }
+function fatalWinBonus(){
+ return Math.round(180*prestigePercent(S.prestige)/100);
+}
 function fatalOpponents(lineup){
  const pool=DB.filter(c=>!c.s && !lineup.includes(c.id));
  return lineup.map(id=>{
@@ -13,14 +16,17 @@ function fatalOpponents(lineup){
   return rival.id;
  });
 }
+function fatalInProgress(){
+ return !!fatalRun && (fatalRun.saving || !fatalRun.reward);
+}
 function startFatal(){
- if(busy || trainingOpen || (fatalRun && !fatalRun.reward) || !validLineup(S.lineup,S.own))return;
+ if(busy || trainingOpen || fatalInProgress() || !validLineup(S.lineup,S.own))return;
  fatalRun={mine:S.lineup.slice(),theirs:fatalOpponents(S.lineup),rounds:[],home:0,away:0,rev:S.rev};
  nextFatal();
 }
 function nextFatal(){
  const d=fatalRun;
- if(!d || !d.mine.length || (d.rounds.length && !d.last))return;
+ if(!d || d.saving || !d.mine.length || (d.rounds.length && !d.last))return;
  d.last=null;
  d.selected=d.mine[0];
  d.reply=d.rounds.length%2===1;
@@ -33,13 +39,13 @@ function nextFatal(){
 }
 function selectFatal(id){
  const d=fatalRun;
- if(!d || d.last || !d.mine.includes(id))return;
+ if(!d || d.saving || d.last || !d.mine.includes(id))return;
  d.selected=id;
  cup("duel");
 }
 function playFatal(metric){
  const d=fatalRun;
- if(!d || d.last || !d.mine.includes(d.selected))return;
+ if(!d || d.saving || d.last || !d.mine.includes(d.selected))return;
  if(d.reply)metric=d.metric;
  if(!Number.isInteger(metric) || metric<0 || metric>3)return;
  const mine=d.selected,rival=d.rival??pick1(d.theirs);
@@ -63,7 +69,7 @@ async function settleFatal(d){
   const a=d.rounds.reduce((sum,r)=>sum+r.homeOvr,0);
   const b=d.rounds.reduce((sum,r)=>sum+r.awayOvr,0);
   const result=Math.sign(d.home-d.away || a-b);
-  const bonus=result>0?Math.round(180*prestigePercent(S.prestige)/100):0;
+  const bonus=result>0?fatalWinBonus():0;
   const coins=result>0?180+bonus:result<0?40:90;
   const tokens=Number(result>0 && wins<3 && !S.iconPath.claimed);
   const next={...S,coins:S.coins+coins,iconPath:{...S.iconPath,tokens:S.iconPath.tokens+tokens},
@@ -73,12 +79,15 @@ async function settleFatal(d){
   d.reward={result,coins,bonus,tokens,a,b};
  };
  try{
-  if(navigator.locks)await navigator.locks.request(KEY+"-duel",commit);
-  else commit();
+  // Replace the last turn's buttons before waiting for a cross-tab lock.
+  cup("duel");
+  await withTournamentLock("duel",commit);
+ }catch{
+  if(d===fatalRun && !d.reward)toast("Не удалось сохранить дуэль. Попробуй ещё раз.");
  }finally{
   d.saving=false;
   if(d===fatalRun){
-   if(d.reward){setCoins(true);nav();if(d.reward.result>0)sfx("win")}
+   if(d.reward){setCoins(true);if(d.reward.result>0)sfx("win")}
    cup("duel");
   }
  }
@@ -93,8 +102,8 @@ function fatalPage(){
   <div class="duel-deck">${S.lineup.map(id=>id!=null?card(DB[id]):"").join("")}</div>
   <p>Выбери карту и стат. На следующем ходу соперник назовёт свой лучший стат, а ты выберешь ответ. Каждая карта играет один раз.</p>
   <p>Выиграй больше раундов за 7 ходов. При равном счёте решает сумма OVR.</p>
-  <div class="duel-prizes">${["Победа","Ничья","Поражение"].map((label,i)=>`<span>${label}${price([180+Math.round(180*prestigePercent(S.prestige)/100),90,40][i],"+")}</span>`).join("")}</div>
-  <p>${daily}</p>
+  <div class="duel-prizes">${["Победа","Ничья","Поражение"].map((label,i)=>`<span>${label}${price([180+fatalWinBonus(),90,40][i],"+")}</span>`).join("")}</div>
+  <p>${escapeHtml(daily)}</p>
   ${ready?'<button class="btn gold" onclick="startFatal()">Начать дуэль</button>':'<button class="btn" onclick="go(\'squad\')">Собрать состав из 7 карт</button>'}
  </section>`;
  const last=d.last,metric=last?.metric??d.metric,other=last?.rival??d.rival;
@@ -108,10 +117,10 @@ function fatalPage(){
    const r=d.rounds[i];
    return `<i class="${r?r.left>r.right?"won":r.left<r.right?"lost":"tied":""}"></i>`;
   }).join("")}</div>
-  <h3 aria-live="polite">${status}</h3>
+  <h3 aria-live="polite">${escapeHtml(status)}</h3>
   <div class="duel-arena">
    ${card(DB[d.selected],{metric})}
-   <div>${metric==null?"VS":`<b>${LBL[metric]}</b><span>${stats[metric]} : ${cardStats(DB[other])[metric]}</span>`}</div>
+   <div>${metric==null?"VS":`<b>${escapeHtml(LBL[metric])}</b><span>${stats[metric]} : ${cardStats(DB[other])[metric]}</span>`}</div>
    ${other==null?'<div class="duel-back" aria-label="Скрытая карта"></div>':card(DB[other],{metric})}
   </div>
   ${!last?fatalActions(d,stats):d.mine.length?'<button class="btn gold" onclick="nextFatal()">Следующий раунд →</button>':fatalSummary(d,daily)}
@@ -121,21 +130,22 @@ function fatalActions(d,stats){
  return `<div class="duel-hand">${d.mine.map(id=>{
   const c=DB[id];
   return `<button onclick="selectFatal(${id})" aria-pressed="${d.selected===id}">
-   <small>${c.p} · ${ovrOf(c)}</small><b>${c.n}</b>
-   ${d.reply?`<strong>${LBL[d.metric]} ${cardStats(c)[d.metric]}</strong>`:""}
+   <small>${escapeHtml(c.p)} · ${ovrOf(c)}</small><b>${escapeHtml(c.n)}</b>
+   ${d.reply?`<strong>${escapeHtml(LBL[d.metric])} ${cardStats(c)[d.metric]}</strong>`:""}
   </button>`;
  }).join("")}</div>
- ${d.reply?'<button class="btn gold" onclick="playFatal()">Ответить</button>':
- `<div class="duel-stats">${LBL.map((label,i)=>`<button onclick="playFatal(${i})">${label} <b>${stats[i]}</b></button>`).join("")}</div>`}`;
+ ${d.reply?'<button class="btn gold" onclick="this.disabled=true;playFatal()">Ответить</button>':
+ `<div class="duel-stats">${LBL.map((label,i)=>`<button onclick="this.disabled=true;playFatal(${i})">${escapeHtml(label)} <b>${stats[i]}</b></button>`).join("")}</div>`}`;
 }
 function fatalSummary(d,daily){
  const r=d.reward;
- if(!r)return d.saving?"Сохраняем результат…":`<p>Результат не сохранён. Если прогресс изменился в другой вкладке, обнови страницу.</p>
+ if(d.saving)return '<p role="status">Сохраняем результат…</p>';
+ if(!r)return `<p>Результат не сохранён. Если прогресс изменился в другой вкладке, обнови страницу.</p>
   <button class="btn" onclick="settleFatal(fatalRun)">Повторить сохранение</button>`;
  return `<div class="duel-result">
   ${d.home===d.away?`<p>Сумма OVR · ${r.a} : ${r.b}</p>`:""}
   <h2>${r.result>0?"Победа в дуэли":r.result<0?"Поражение в дуэли":"Дуэль вничью"}</h2>
   <strong>${price(r.coins,"+")}${r.bonus?" (Престиж +"+r.bonus+")":""}${r.tokens?" · +1 жетон":""}</strong>
-  <p>${daily}</p><button class="btn gold" onclick="startFatal()">Ещё дуэль</button>
+  <p>${escapeHtml(daily)}</p><button class="btn gold" onclick="startFatal()">Ещё дуэль</button>
  </div>`;
 }

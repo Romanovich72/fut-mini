@@ -85,6 +85,7 @@ for(const [club,names] of Object.entries({
 function clubOf(c){return c.c===1?"spartak":CARD_CLUB[c.n]||null}
 const rar=o=>o>=90?"icon":o>=85?"epic":o>=80?"gold":o>=70?"silver":"bronze";
 const byName=n=>DB.find(c=>c.n===n).id;
+const PITY_LIMIT={gold:4,epic:10};
 const PACKS={
  bronze:{name:"Бронзовый пак",e:"📦",price:250,n:3,w:[78,21,1,0,0],son:0,d:"3 карты. Чаще бронза и серебро."},
  gold:{name:"Золотой пак",e:"🎁",price:700,n:4,w:[38,45,15.5,1.4,0.1],son:0,d:"4 карты. Шанс на золото, Эпика или Кумира."},
@@ -100,7 +101,7 @@ const QUIZ_SHOP=[
  {id:"gold_pack",name:"Золотой пак",cost:80,limit:1,kind:"pack",pack:"gold"},
  {id:"pick_82",name:"Пик 1 из 3 (82+)",cost:95,limit:1,kind:"pick",minOvr:82}
 ];
-const DRAFT_PRIZE_COINS=300, DRAFT_PRIZE_TOKENS=2;
+const DRAFT_PRIZE_COINS=650, DRAFT_PRIZE_TOKENS=2;
 const GAUNTLET_MIN_CARDS_2=14, GAUNTLET_MIN_CARDS_3=21;
 const GAUNTLET_RIVALS=[
  {n:"Бронзовый Щит",e:"🛡️",r:66},
