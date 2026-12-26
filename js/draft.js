@@ -130,19 +130,40 @@ function draftRoster(d){
   }).join("")}
  </section>`;
 }
+function draftShirt(c){
+ return `<span class="shirt" data-pos="${escapeHtml(c.p)}" data-club="${escapeHtml(clubOf(c)||"")}" aria-hidden="true"></span>`;
+}
+function draftLoan(c){
+ return `<div class="loan-star icon">
+  <strong>${lineupOvr(c)}<small>${escapeHtml(c.p)}</small></strong>
+  <div><small>${Album.icon("crown")} Кумир · аренда</small><b>${escapeHtml(c.n)}</b></div>
+  ${draftShirt(c)}
+ </div>`;
+}
 function draftChoice(d,i){
  const slot=DRAFT_SLOTS[i],before=chemInfo(d.lineup).bonus;
- return `<h3>${escapeHtml(DRAFT_POSITIONS[i])} · №${slot+1}</h3>
+ return `<h3 id="draft-position">${escapeHtml(DRAFT_POSITIONS[i])} · №${slot+1}</h3>
   <p>Сейчас · ${escapeHtml(DB[d.base[slot]].n)} · OVR ${lineupOvr(DB[d.base[slot]])}</p>
-  <div class="draft-choices">${d.offers[i].map(id=>{
+  <div class="draft-choices" role="group" aria-labelledby="draft-position">${d.offers[i].map(id=>{
    const c=DB[id],lineup=d.lineup.slice();
    lineup[slot]=id;
    const delta=chemInfo(lineup).bonus-before;
-   return `<button type="button" class="draft-choice" onclick="chooseDraftCard(${i},${id})">
-    <span class="draft-ovr ${rar(c.o)}">${lineupOvr(c)}<small>${escapeHtml(c.p)}</small></span>
-    <span><b>${escapeHtml(c.n)}</b><small>${escapeHtml(lineupSkills(c).map(k=>SKILLS[k].n).join(" · "))}</small>
-     <small>Сыгранность ${delta>=0?"+":""}${delta} · ${S.own[id]?"В клубе":"На турнир"}</small></span>
-    ${Album.icon("chevron")}
+   const rating=lineupOvr(c),edition=rar(c.o);
+   const skills=lineupSkills(c).map(key=>SKILLS[key]);
+   const change=delta>=0?"+"+delta:String(delta);
+   const status=S.own[id]?"В клубе":"На турнир";
+   const label=[c.n,c.p,"OVR "+rating,RN[edition],...skills.map(s=>s.n),"Сыгранность "+change,status].join(", ");
+   return `<button type="button" class="draft-choice ${edition}" onclick="chooseDraftCard(${i},${id})" aria-label="${escapeHtml(label)}">
+    <span class="draft-face">
+     <span class="draft-kit">
+      <span class="draft-ovr${rating>=100?" triple":""}">${rating}<small>${escapeHtml(c.p)}</small></span>
+      ${draftShirt(c)}
+     </span>
+     <b class="draft-name${c.n.length>10?" long":""}">${escapeHtml(c.n)}</b>
+     <span class="draft-skills">${skills.map(s=>`<span>${Album.icon(s.icon)}${escapeHtml(s.n)}</span>`).join("")}</span>
+     <span class="draft-chem">Сыгранность <strong>${change}</strong></span>
+     <small class="draft-status">${status}</small>
+    </span>
    </button>`;
   }).join("")}</div>`;
 }
@@ -169,7 +190,7 @@ function draftPage(){
  const kept=d.offers.flatMap((ids,j)=>ids.length?[]:[DB[d.base[DRAFT_SLOTS[j]]].n]);
  return `<section class="draft-panel">
   <h2>${i>=0?"Драфт · замена "+(i+1)+" из 3":d.prize?"Драфт выигран!":"Драфт · "+escapeHtml(CUP_ROUNDS[d.stage].n)}</h2>
-  ${d.loanId!=null?`<div class="loan-star"><strong>${lineupOvr(DB[d.loanId])}</strong><div><small>Кумир · аренда</small><b>${escapeHtml(DB[d.loanId].n)}</b></div><span>${escapeHtml(DB[d.loanId].p)}</span></div>`:""}
+  ${d.loanId!=null?draftLoan(DB[d.loanId]):""}
   ${modifierPanel("draft",d)}
   ${i<0?draftSteps(d):""}
   ${i>=0?draftChoice(d,i):d.prize?
