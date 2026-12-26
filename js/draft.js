@@ -120,24 +120,23 @@ function draftSteps(d){
 function draftRoster(d){
  return `<section class="draft-roster">
   <h3>Временный состав</h3>
-  <div class="draft-rating">Рейтинг <b>${fixtureRating(d)}</b> · Сыгранность <b>+${chemInfo(d.lineup).bonus}</b></div>
-  ${d.lineup.map((id,i)=>{
-   const c=DB[id];
-   return `<div class="draft-player ${d.picks.includes(id)?"picked":""}">
-    <small>${i+1} · ${escapeHtml(c.p)}</small><span>${escapeHtml(c.n)}</span>
-    ${id===d.loanId?'<small class="draft-loan">Аренда</small>':!S.own[id]?"<small>Драфт</small>":""}<b>${lineupOvr(c)}</b>
-   </div>`;
-  }).join("")}
+  <div class="draft-lineup">
+   <div class="draft-rating">Рейтинг <b>${fixtureRating(d)}</b></div>
+   <div class="draft-rating">Сыгранность <b>+${chemInfo(d.lineup).bonus}</b></div>
+   ${d.lineup.map((id,i)=>{
+    const loan=id===d.loanId,picked=d.picks.includes(id);
+    const status=loan?"Аренда":S.own[id]?"В клубе":"Драфт";
+    const tag=`<small class="lineup-tag${loan?" draft-loan":""}">${picked?Album.icon("check"):""}${i+1} · ${status}</small>`;
+    return `<div class="draft-player${picked?" picked":""}">${lineupShield(DB[id],tag)}</div>`;
+   }).join("")}
+  </div>
  </section>`;
-}
-function draftShirt(c){
- return `<span class="shirt" data-pos="${escapeHtml(c.p)}" data-club="${escapeHtml(clubOf(c)||"")}" aria-hidden="true"></span>`;
 }
 function draftLoan(c){
  return `<div class="loan-star icon">
   <strong>${lineupOvr(c)}<small>${escapeHtml(c.p)}</small></strong>
   <div><small>${Album.icon("crown")} Кумир · аренда</small><b>${escapeHtml(c.n)}</b></div>
-  ${draftShirt(c)}
+  ${shieldShirt(c)}
  </div>`;
 }
 function draftChoice(d,i){
@@ -153,13 +152,9 @@ function draftChoice(d,i){
    const change=delta>=0?"+"+delta:String(delta);
    const status=S.own[id]?"В клубе":"На турнир";
    const label=[c.n,c.p,"OVR "+rating,RN[edition],...skills.map(s=>s.n),"Сыгранность "+change,status].join(", ");
-   return `<button type="button" class="draft-choice ${edition}" onclick="chooseDraftCard(${i},${id})" aria-label="${escapeHtml(label)}">
-    <span class="draft-face">
-     <span class="draft-kit">
-      <span class="draft-ovr${rating>=100?" triple":""}">${rating}<small>${escapeHtml(c.p)}</small></span>
-      ${draftShirt(c)}
-     </span>
-     <b class="draft-name${c.n.length>10?" long":""}">${escapeHtml(c.n)}</b>
+   return `<button type="button" class="draft-choice player-shield ${edition}" onclick="chooseDraftCard(${i},${id})" aria-label="${escapeHtml(label)}">
+    <span class="shield-face">
+     ${shieldHeader(c,rating)}
      <span class="draft-skills">${skills.map(s=>`<span>${Album.icon(s.icon)}${escapeHtml(s.n)}</span>`).join("")}</span>
      <span class="draft-chem">Сыгранность <strong>${change}</strong></span>
      <small class="draft-status">${status}</small>

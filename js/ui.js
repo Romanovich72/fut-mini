@@ -109,7 +109,7 @@ function renderBoosters(){
    <span class="team-effect-count">×${S.boosters[key]}</span>
   </button>`;
  });
- $("#matchBoosters").innerHTML=`<h3>Бустеры на матч <small>(выбрано ${selectedBoosters.length} / 3)</small></h3>
+ $("#matchBoosters").innerHTML=`<h3>Бустеры <small>Выбрано ${selectedBoosters.length} / 3</small></h3>
   ${options.length?`<div class="team-effects">${options.join("")}</div>`:'<p class="team-effects-empty">Нет бустеров. Открой паки!</p>'}`;
 }
 function toggleBooster(key){
@@ -134,7 +134,7 @@ function offerContracts(){
  selectedContract=first;
  const panel=$("#contractPanel");
  if(!panel)return;
- panel.innerHTML='<strong>Выбери контракт тренера</strong><div class="contract-choices"></div>';
+ panel.innerHTML='<h3>Контракт тренера</h3><div class="contract-choices"></div>';
  const list=panel.querySelector(".contract-choices");
  for(const key of contractChoices){
   const contract=COACH_CONTRACTS[key];
@@ -164,6 +164,11 @@ function advanceContract(m,key){
  m.contractDone++;
  showContractProgress(m);
 }
+function evolutionMark(c,branch){
+ if(!branch)return "";
+ const {name,icon}=evolutionBranch(c,branch);
+ return `<span class="evo-mark ${escapeHtml(branch)}" title="${escapeHtml(name)}">${Album.icon(icon)}${branch==="attack"?"А":"Б"}</span>`;
+}
 function card(c,{base=false,metric=null,hidden=false}={}){
  const clubId=clubOf(c),club=CLUBS[clubId];
  const {ovr,stats}=base?{ovr:c.o,stats:c.st}:effectiveCard(c);
@@ -175,7 +180,7 @@ function card(c,{base=false,metric=null,hidden=false}={}){
  return `<div class="card ${hidden?"mystery":edition}${base?" base":""}${frame?" frame-"+escapeHtml(frame):""}">
   <div class="card-face">
    ${hidden?"":`<div class="card-edition">${c.s?"Секрет":escapeHtml(RN[edition])}</div>`}
-   ${branch?`<span class="evo-mark ${escapeHtml(branch)}" title="${escapeHtml(evolutionBranch(c,branch).name)}">${Album.icon(evolutionBranch(c,branch).icon)}${branch==="attack"?"А":"Б"}</span>`:""}
+   ${evolutionMark(c,branch)}
    <div class="ovr${!hidden&&ovr>=100?" triple":""}${metric===-1&&!hidden?" compared":""}">${hidden?"?":ovr}</div>
    <div class="pos">${escapeHtml(c.p)}</div>
    ${club?`<span class="club" data-club="${escapeHtml(clubId||"")}" title="${escapeHtml(club.name)}" style="--club-color:${escapeHtml(club.color)}">${escapeHtml(club.short)}</span>`:""}
@@ -554,13 +559,44 @@ function revealAll(){
   delay+=160+(c.s||rarity==="icon"?550:rarity==="epic"?300:0);
  });
 }
-// ===== ПОЛЕ 7 СЛОТОВ: 3-2-1, без пересечений =====
-const XY=[[50,87],[18,62],[50,62],[82,62],[30,38],[70,38],[50,13]];
+// Shared player artwork for the pitch, tournament squad and draft offers.
+function shieldShirt(c){
+ const clubId=clubOf(c),club=CLUBS[clubId];
+ return `<span class="shirt" data-pos="${escapeHtml(c.p)}" data-club="${escapeHtml(clubId||"")}"
+  ${club?`data-badge="${escapeHtml(club.short)}" title="${escapeHtml(club.name)}"`:""} aria-hidden="true"></span>`;
+}
+function shieldHeader(c,rating){
+ const name=escapeHtml(c.n);
+ return `<span class="shield-kit">
+   <span class="shield-ovr${rating>=100?" triple":""}">${rating}<small>${escapeHtml(c.p)}</small></span>
+   ${shieldShirt(c)}
+  </span>
+  <b class="nm shield-name${c.n.length>10?" long":""}" title="${name}">${name}</b>`;
+}
+function lineupShield(c,footer){
+ const frame=S.cosmetics.cardFrames[c.id];
+ const edition=c.s?"son":rar(c.o);
+ return `<span class="player-shield lineup-shield ${edition}${frame?" frame-"+escapeHtml(frame):""}">
+  <span class="shield-face">${shieldHeader(c,lineupOvr(c))}${footer}</span>
+ </span>`;
+}
 function slotExperience(c){
- const max=lvlOf(c.id)>=maxLvlOf(c),xp=S.cardXp[c.id]||0;
- return `<span class="slot-xp">${max?"МАКС":xp+" / "+XP_PER_LEVEL+" XP"}
+ const level=lvlOf(c.id),training=trainBonusOf(c),xp=S.cardXp[c.id]||0;
+ const max=level>=maxLvlOf(c);
+ const mark=evolutionMark(c,S.evolution.completed[c.id]);
+ const stars="★".repeat(level-1)+(training?" +"+training:"");
+ return `${mark||stars?`<span class="slot-growth">${mark}${stars}</span>`:""}
+ <span class="slot-xp">${max?"МАКС":xp+" / "+XP_PER_LEVEL+" XP"}
   <span><i style="width:${max?100:xp/XP_PER_LEVEL*100}%"></i></span>
  </span>`;
+}
+function squadSlot(position,i){
+ const id=S.lineup[i],c=id!=null?DB[id]:null;
+ const progress=c && (lvlOf(id)>=maxLvlOf(c)?"МАКС":(S.cardXp[id]||0)+" XP");
+ const label=c?`${c.n}, OVR ${lineupOvr(c)}, ${progress}`:"Добавить игрока";
+ return `<button type="button" class="slot" aria-label="${escapeHtml(position+" · "+label)}" onclick="pick(${i})">
+  ${c?lineupShield(c,slotExperience(c)):`<span class="empty">${Album.icon("plus")}${escapeHtml(position)}</span>`}
+ </button>`;
 }
 function skillDescription(key,count=1){
  const value=skillValue(key,count).toLocaleString("ru-RU");
@@ -592,8 +628,22 @@ function squad(){
   ${bstEntries.length?`<ul class="team-effects">${bstEntries.map(([key,count])=>teamEffect(BOOSTERS[key],count)).join("")}</ul>`:
    '<p class="team-effects-empty">Нет бустеров. Открой паки!</p>'}
  </section>`;
- $("#view").innerHTML=`<div class="teamr"><small>${escapeHtml(TEAM_NAME)} · ОБЩИЙ РЕЙТИНГ</small><div class="${r?"big":"no-players"}">${r?Math.round(r):"нет игроков"}</div></div><section class="chemistry"><strong>Сыгранность · +${chemistry.bonus} OVR</strong>${chemistry.lines.length?chemistry.lines.map(line=>"<div>"+escapeHtml(line)+"</div>").join(""):"<div>Поставь 3 игроков одного клуба (Спартак, Барселона, Реал, Бавария, Ливерпуль, МЮ) или 3 карты сезона. Макс +8 OVR.</div>"}</section>${squadControls()}<div class="field field-${escapeHtml(S.cosmetics.activeField)}">${POS.map((p,i)=>{const id=S.lineup[i],c=id!=null?DB[id]:null;
- return `<button type="button" class="slot" aria-label="${escapeHtml(p)} · ${c?escapeHtml(c.n)+", "+(lvlOf(c.id)>=maxLvlOf(c)?"МАКС":(S.cardXp[c.id]||0)+" XP"):'Добавить игрока'}" style="left:${XY[i][0]}%;top:${XY[i][1]}%" onclick="pick(${i})">${c?card(c)+slotExperience(c):`<span class="empty">${Album.icon("plus")}${escapeHtml(p)}</span>`}</button>`}).join("")}</div><p style="text-align:center;color:var(--muted)">Нажми на позицию, чтобы выбрать игрока или прокачать его</p>${sklHtml}${bstHtml}`;
+ $("#view").innerHTML=`<section class="squad-screen">
+  <div class="teamr"><h2>${escapeHtml(TEAM_NAME)}</h2>
+   <strong title="Общий рейтинг">OVR <b>${r?Math.round(r):"—"}</b></strong>
+  </div>
+  ${squadControls()}
+  <div class="squad-pitch">
+   <div class="field field-${escapeHtml(S.cosmetics.activeField)}">${POS.map(squadSlot).join("")}</div>
+   <p class="squad-hint">Нажми на позицию, чтобы выбрать или улучшить игрока</p>
+  </div>
+  <div class="squad-info">
+   <section class="chemistry"><h3>Сыгранность <strong>+${chemistry.bonus} OVR</strong></h3>
+    ${chemistry.lines.length?chemistry.lines.map(line=>"<div>"+escapeHtml(line)+"</div>").join(""):"<div>Поставь 3 игроков одного клуба или 3 карты сезона. Максимум +8 OVR.</div>"}
+   </section>
+   ${sklHtml}${bstHtml}
+  </div>
+ </section>`;
 }
 function cardExperience(c){
  const xp=S.cardXp[c.id]||0,level=lvlOf(c.id),max=level>=maxLvlOf(c);
